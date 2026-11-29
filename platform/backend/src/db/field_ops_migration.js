@@ -66,52 +66,6 @@ export async function runFieldOpsMigrations() {
   `);
   console.log(' - Site muster audits table created for frontline roll-call audits.');
 
-  // 5. Seed initial temporary emergency geofence site if not present
-  const tempSiteCheck = await query("SELECT id FROM sites WHERE id = 'SITE_TEMP_001'");
-  if (tempSiteCheck.rows.length === 0) {
-    const client = await query("SELECT id FROM clients LIMIT 1");
-    const clientId = client.rows.length > 0 ? client.rows[0].id : 'CLI001';
-    await query(`
-      INSERT INTO sites (id, name, client_id, address, latitude, longitude, geofence_radius, sanctioned_strength, status, site_type, is_emergency, emergency_notes, valid_from, valid_until)
-      VALUES (
-        'SITE_TEMP_001',
-        'Emergency Reserve - Manyata Tech Park Gate 5',
-        $1,
-        'Gate 5, Manyata Embassy Business Park, Outer Ring Road, Bengaluru',
-        13.0494,
-        77.6200,
-        150,
-        6,
-        'Active',
-        'Emergency',
-        TRUE,
-        'Temporary deployment for perimeter security reinforcement during facility maintenance.',
-        CURRENT_DATE,
-        CURRENT_DATE + INTERVAL '14 days'
-      )
-      ON CONFLICT (id) DO NOTHING;
-    `, [clientId]);
-    console.log(' - Seeded initial Emergency Geofence site SITE_TEMP_001.');
-  }
-
-  // 6. Seed initial patrol logs if empty
-  const patrolCheck = await query("SELECT COUNT(*) FROM patrol_logs");
-  if (parseInt(patrolCheck.rows[0].count, 10) === 0) {
-    const officer = await query("SELECT id FROM employees LIMIT 1");
-    const site = await query("SELECT id FROM sites LIMIT 1");
-    if (officer.rows.length > 0 && site.rows.length > 0) {
-      const offId = officer.rows[0].id;
-      const sId = site.rows[0].id;
-      await query(`
-        INSERT INTO patrol_logs (id, officer_id, site_id, checkpoint_name, patrol_shift, status, latitude, longitude, is_geofence_verified, distance_meters, photo_url, notes)
-        VALUES 
-        ('PATROL_001', $1, $2, 'North Perimeter Gate & Guard Shack', 'Night Patrol (Round 1: 23:00)', 'All Normal & Secure', 12.8453, 77.6602, TRUE, 12, '/silverstar-icon-512.png', 'Both security guards alert and in full uniform. Boundary floodlights operational.'),
-        ('PATROL_002', $1, $2, 'Rear Loading Dock & Transformer Yard', 'Night Patrol (Round 2: 02:30)', 'Gate Locked & Verified', 12.8455, 77.6605, TRUE, 22, '/silverstar-icon-512.png', 'Padlocks verified. Generator fuel level checked. Fire extinguisher seals intact.');
-      `, [offId, sId]);
-      console.log(' - Seeded demo night patrol inspection logs.');
-    }
-  }
-
   // 7. Create patrol_assignments table for Night Patrol assignments by Operations
   await query(`
     CREATE TABLE IF NOT EXISTS patrol_assignments (
@@ -179,45 +133,6 @@ export async function runFieldOpsMigrations() {
   `);
 
   console.log(' - Client inspection assignments table and Field Officer designations verified.');
-
-  // 9. Seed initial assignments for default field officer if empty
-  const assignCheck = await query("SELECT COUNT(*) FROM patrol_assignments");
-  if (parseInt(assignCheck.rows[0].count, 10) === 0) {
-    const officer = await query("SELECT id FROM employees WHERE designation_id LIKE '%FLD%' OR employee_code = 'SS-10001' OR name ILIKE '%Ramesh%' LIMIT 1");
-    const anyOfficer = officer.rows.length > 0 ? officer.rows[0].id : (await query("SELECT id FROM employees LIMIT 1")).rows[0]?.id;
-    const client = await query("SELECT id, name FROM clients LIMIT 1");
-    const site = await query("SELECT id, name, address, latitude, longitude, geofence_radius FROM sites LIMIT 1");
-
-    if (anyOfficer && site.rows.length > 0) {
-      const s = site.rows[0];
-      const cId = client.rows[0]?.id || 'CLI001';
-
-      // 1. Assign client to officer
-      await query(`
-        INSERT INTO client_inspection_assignments (id, officer_id, client_id, site_id, assigned_date, shift, status, notes)
-        VALUES ('CIA_001', $1, $2, $3, CURRENT_DATE, 'Morning Shift (06:00 - 14:00)', 'Pending', 'Perform physical roll-call of deployed guards and housekeepers. Verify turnout & photo.')
-        ON CONFLICT (officer_id, site_id, assigned_date) DO NOTHING;
-      `, [anyOfficer, cId, s.id]);
-
-      // Set supervisor on site
-      await query(`UPDATE sites SET supervisor_id = $1 WHERE id = $2`, [anyOfficer, s.id]);
-
-      // 2. Assign night patrol to officer
-      await query(`
-        INSERT INTO patrol_assignments (
-          id, officer_id, client_id, site_id, location_type, location_name, address, latitude, longitude, geofence_radius, checkpoint_name, shift, assigned_date, instructions, status
-        )
-        VALUES (
-          'PASG_001', $1, $2, $3, 'client', $4, $5, $6, $7, $8,
-          'Main Security Gate & Perimeter Fence', 'Night Shift 1 (20:00 - 00:00)', CURRENT_DATE,
-          'Conduct comprehensive perimeter sweep, check gate logbook, inspect floodlights and snap photo.', 'Pending'
-        )
-        ON CONFLICT (id) DO NOTHING;
-      `, [anyOfficer, cId, s.id, s.name, s.address, s.latitude, s.longitude, s.geofence_radius || 150]);
-
-      console.log(' - Seeded initial sample client and night patrol assignments.');
-    }
-  }
 
   console.log('[Migration] Field Ops database changes completed successfully.');
 }
