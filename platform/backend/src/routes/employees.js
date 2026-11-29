@@ -260,8 +260,8 @@ function normalizeEmployeeFields(b) {
 
   // Sanitize Date
   const dob = (b.dob && String(b.dob).trim().length > 0) ? String(b.dob).split('T')[0] : null;
-  const joiningDate = (b.joiningDate && String(b.joiningDate).trim().length > 0) 
-    ? String(b.joiningDate).split('T')[0] 
+  const joiningDate = (b.joiningDate && String(b.joiningDate).trim().length > 0)
+    ? String(b.joiningDate).split('T')[0]
     : new Date().toISOString().split('T')[0];
 
   return { gender, maritalStatus, employmentType, onboardingStatus, kycStatus, kycMethod, status, dob, joiningDate };
@@ -273,7 +273,7 @@ router.post('/', async (req, res) => {
     const b = req.body;
     // Auto-generate ID and employee code if not provided or if code conflicts
     const id = b.id || `EMP${Date.now().toString().slice(-6)}`;
-    
+
     let employeeCode = b.employeeCode;
     if (employeeCode) {
       const codeCheck = await query('SELECT id FROM employees WHERE employee_code = $1', [employeeCode]);
@@ -375,9 +375,9 @@ router.post('/bulk', async (req, res) => {
         let deptId = b.departmentId;
         const deptInput = String(b.department || b.dept || b.departmentId || '').trim().toLowerCase();
         if (deptInput) {
-          const match = departments.find(d => 
-            d.id.toLowerCase() === deptInput || 
-            d.name.toLowerCase() === deptInput || 
+          const match = departments.find(d =>
+            d.id.toLowerCase() === deptInput ||
+            d.name.toLowerCase() === deptInput ||
             d.code.toLowerCase() === deptInput ||
             d.name.toLowerCase().includes(deptInput) ||
             deptInput.includes(d.name.toLowerCase())
@@ -392,8 +392,8 @@ router.post('/bulk', async (req, res) => {
         let desigId = b.designationId;
         const desigInput = String(b.designation || b.role || b.designationId || '').trim().toLowerCase();
         if (desigInput) {
-          const match = designations.find(d => 
-            d.id.toLowerCase() === desigInput || 
+          const match = designations.find(d =>
+            d.id.toLowerCase() === desigInput ||
             d.name.toLowerCase() === desigInput ||
             d.name.toLowerCase().includes(desigInput) ||
             desigInput.includes(d.name.toLowerCase())
@@ -554,7 +554,7 @@ router.post('/:id/grant-field-officer', async (req, res) => {
       username,
       email,
       password = 'Silverstar@123',
-      role = 'Supervisor',
+      role = 'Operations Manager',
       updateDesignation = true,
     } = req.body;
 
@@ -588,7 +588,7 @@ router.post('/:id/grant-field-officer', async (req, res) => {
     const loginName = (username && username.trim()) || emp.name;
 
     const userCheck = await query('SELECT id FROM user_accounts WHERE employee_id = $1 OR LOWER(email) = LOWER($2)', [emp.id, loginEmail]);
-    
+
     let accountId;
     if (userCheck.rows.length > 0) {
       accountId = userCheck.rows[0].id;

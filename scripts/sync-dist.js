@@ -38,6 +38,10 @@ for (const app of subApps) {
   const srcPath = path.join(rootDir, app.src);
   const destPath = path.join(rootDir, app.name);
   if (fs.existsSync(srcPath)) {
+    const assetsPath = path.join(destPath, 'assets');
+    if (fs.existsSync(assetsPath)) {
+      fs.rmSync(assetsPath, { recursive: true, force: true });
+    }
     copyDir(srcPath, destPath);
     console.log(`  [OK] Synced ${app.name} to /${app.name}`);
   }

@@ -215,7 +215,7 @@ router.post('/login', async (req, res) => {
       const clientAuth = await verifyClient();
       if (clientAuth) {
         if (clientAuth.invalidPassword) {
-          return res.status(401).json({ error: 'Incorrect client password. Use your registered contact phone number.' });
+          return res.status(401).json({ error: 'Incorrect client password.' });
         }
         return res.json(clientAuth);
       }
@@ -235,7 +235,7 @@ router.post('/login', async (req, res) => {
       const empAuth = await verifyEmployee();
       if (empAuth) {
         if (empAuth.invalidPassword) {
-          return res.status(401).json({ error: 'Incorrect password. Default employee password is "Silverstar@123".' });
+          return res.status(401).json({ error: 'Incorrect password. Please verify your credentials.' });
         }
         return res.json(empAuth);
       }
@@ -252,7 +252,7 @@ router.post('/login', async (req, res) => {
           error: 'Access Denied: This is an Operations management account. Please switch to the Operations section to sign in.',
         });
       }
-      return res.status(401).json({ error: 'Employee badge ID / phone not found. Default employee password is "Silverstar@123".' });
+      return res.status(401).json({ error: 'Employee badge ID or phone not found. Please verify your credentials.' });
     }
 
     // --- ENFORCEMENT: OPERATIONS SECTION ---
@@ -291,7 +291,7 @@ router.post('/login', async (req, res) => {
     if (clientAuth && !clientAuth.invalidPassword) return res.json(clientAuth);
 
     return res.status(401).json({
-      error: 'Invalid credentials. For Field Staff use password "Silverstar@123". For Clients use your registered contact phone number.',
+      error: 'Invalid credentials. Please verify your username and password.',
     });
   } catch (err) {
     console.error('Unified login error:', err);
@@ -341,7 +341,7 @@ router.post('/change-password', async (req, res) => {
           cleanCurrentPass === 'emp123';
 
         if (!validPass) {
-          return res.status(401).json({ error: 'Current password is incorrect. (Default employee password is "Silverstar@123").' });
+          return res.status(401).json({ error: 'Current password is incorrect.' });
         }
 
         await query(

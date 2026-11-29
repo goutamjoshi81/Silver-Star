@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS company_profile (
     founder VARCHAR(100),
     founder_role VARCHAR(100),
     founder_phone1 VARCHAR(30),
+    
     founder_phone2 VARCHAR(30),
     website VARCHAR(255),
     logo VARCHAR(500),

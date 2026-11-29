@@ -298,51 +298,6 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
             </button>
           </form>
 
-          {/* 1-Tap Quick Demo Switcher for fast verification */}
-          <div className="pt-4 border-t border-slate-100 mt-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-center mb-2" style={{ color: '#64748B' }}>
-              Quick 1-Click Verification Logins
-            </p>
-            <div className="grid grid-cols-3 gap-1.5 text-[9px] font-bold">
-              <button
-                type="button"
-                onClick={() => {
-                  setPersona('field');
-                  setIdentifier('SS-10001');
-                  setPassword('Silverstar@123');
-                }}
-                style={{ color: '#0F172A', backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }}
-                className="hover:bg-slate-200 p-1.5 rounded-lg truncate border text-center font-bold"
-              >
-                Guard: SS-10001
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPersona('operations');
-                  setIdentifier('ops@silverstarindia.net');
-                  setPassword('Silverstar@123');
-                }}
-                style={{ color: '#0F172A', backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }}
-                className="hover:bg-slate-200 p-1.5 rounded-lg truncate border text-center font-bold"
-              >
-                Ops Manager
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPersona('client');
-                  setIdentifier('infosys_client');
-                  setPassword('+91 80 2852 0261');
-                }}
-                style={{ color: '#0F172A', backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }}
-                className="hover:bg-slate-200 p-1.5 rounded-lg truncate border text-center font-bold"
-              >
-                Infosys Client
-              </button>
-            </div>
-          </div>
-
         </div>
 
         {/* Footer */}

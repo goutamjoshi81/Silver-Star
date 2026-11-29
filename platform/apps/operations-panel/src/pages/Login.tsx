@@ -78,7 +78,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                 value={u}
                 onChange={e => setU(e.target.value)}
                 className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#202B75]"
-                placeholder="test-admin or ops@silverstarindia.net"
+                placeholder="Enter username or email"
                 required
               />
             </div>
@@ -107,11 +107,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
               {loading ? 'Authenticating...' : 'Sign In'}
             </button>
           </form>
-          <div className="mt-6 bg-gray-50 rounded-lg p-4 border border-gray-100 text-xs">
-            <p className="text-gray-500 font-semibold mb-2 uppercase tracking-wider">Configured Credentials</p>
-            <p className="text-gray-600">Database User: <span className="font-mono font-semibold text-[#202B75]">test-admin</span> / <span className="font-mono font-semibold text-[#202B75]">1234</span></p>
-            <p className="text-gray-600 mt-1">Default Ops: <span className="font-mono font-semibold text-[#202B75]">ops</span> / <span className="font-mono font-semibold text-[#202B75]">ops123</span></p>
-          </div>
         </div>
       </div>
     </div>

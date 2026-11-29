@@ -79,9 +79,6 @@
           <span>🗄️ Database GUI</span>
         </a>
 
-        <button onclick="document.getElementById('credsModal').classList.remove('hidden')" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition">
-          Access Credentials 🔑
-        </button>
       </div>
     </div>
   </header>
@@ -277,41 +274,6 @@
 
     </div>
   </main>
-
-  <!-- Access Credentials Modal -->
-  <div id="credsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-navy-850 border border-slate-700 max-w-md w-full rounded-2xl p-6 shadow-2xl relative">
-      <button onclick="document.getElementById('credsModal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">✕</button>
-      <h3 class="text-lg font-display font-bold text-white flex items-center gap-2">
-        <span>🔑</span> Standard Account Credentials
-      </h3>
-      <p class="text-xs text-slate-400 mt-1">Default credentials for initial access across all panels.</p>
-      
-      <div class="mt-4 space-y-3 text-xs">
-        <div class="p-3 rounded-lg bg-slate-800/80 border border-slate-700/60">
-          <div class="font-bold text-cyan-300">Super Admin & Management</div>
-          <div class="text-slate-300 mt-1">Username: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">admin</code> or <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">director@silverstar.com</code></div>
-          <div class="text-slate-300 mt-0.5">Password: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">Silverstar@123</code></div>
-        </div>
-
-        <div class="p-3 rounded-lg bg-slate-800/80 border border-slate-700/60">
-          <div class="font-bold text-emerald-300">HR Panel</div>
-          <div class="text-slate-300 mt-1">Username: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">hr@silverstar.com</code></div>
-          <div class="text-slate-300 mt-0.5">Password: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">Silverstar@123</code></div>
-        </div>
-
-        <div class="p-3 rounded-lg bg-slate-800/80 border border-slate-700/60">
-          <div class="font-bold text-amber-300">Operations & Field Officer</div>
-          <div class="text-slate-300 mt-1">Username: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">ops@silverstar.com</code> or <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">SS-10001</code></div>
-          <div class="text-slate-300 mt-0.5">Password: <code class="bg-navy-900 px-1.5 py-0.5 rounded text-white font-mono">Silverstar@123</code></div>
-        </div>
-      </div>
-
-      <button onclick="document.getElementById('credsModal').classList.add('hidden')" class="mt-5 w-full py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold transition">
-        Close
-      </button>
-    </div>
-  </div>
 
   <!-- Footer -->
   <footer class="border-t border-slate-800 bg-navy-900/80 py-5 text-center text-xs text-slate-400">

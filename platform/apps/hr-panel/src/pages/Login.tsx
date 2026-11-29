@@ -96,11 +96,6 @@ export default function Login({ onLogin }: LoginProps) {
                 {loading ? 'Authenticating...' : 'Sign In to HR Panel'}
               </button>
             </form>
-            <div className="mt-6 bg-gray-50 rounded-lg p-4 border border-gray-100">
-              <p className="text-xs text-gray-500 font-semibold mb-2 uppercase tracking-wider">Configured Credentials</p>
-              <p className="text-xs text-gray-600">Default HR: <span className="font-mono font-semibold text-[#202B75]">hr</span> / <span className="font-mono font-semibold text-[#202B75]">hr123</span></p>
-              <p className="text-xs text-gray-600 mt-1">Admin User: <span className="font-mono font-semibold text-[#202B75]">admin</span> / <span className="font-mono font-semibold text-[#202B75]">admin123</span></p>
-            </div>
           </div>
         </div>
       </div>

@@ -266,7 +266,7 @@ export default function UserRoles() {
         <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-[#202B75]">Active Management Accounts</h3>
-            <p className="text-[11px] text-gray-400">Total {users.length} configured credentials</p>
+            <p className="text-[11px] text-gray-400">Total {users.length} configured user accounts</p>
           </div>
 
           {/* Search & Filter Controls */}

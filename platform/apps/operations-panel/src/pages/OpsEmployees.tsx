@@ -100,7 +100,7 @@ export default function OpsEmployees() {
       username: emp.employeeCode || emp.name,
       email: defaultEmail,
       password: 'Silverstar@123',
-      role: 'Supervisor',
+      role: 'Operations Manager',
       updateDesignation: true,
     })
   }
@@ -248,7 +248,7 @@ export default function OpsEmployees() {
       (emp.phone || '').includes(search)
     const matchDept = departmentFilter === 'ALL' || emp.departmentId === departmentFilter || emp.departmentName === departmentFilter
     const matchStatus = statusFilter === 'ALL' || emp.status === statusFilter
-    
+
     const isOfficer = Boolean(emp.hasAppAccess || emp.isFieldOfficer)
     const matchAccess =
       accessFilter === 'ALL' ||
@@ -269,11 +269,10 @@ export default function OpsEmployees() {
       {/* Action Notification Banner */}
       {actionMsg && (
         <div
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold border shadow-sm transition-all ${
-            actionMsg.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-red-50 text-red-800 border-red-200'
-          }`}
+          className={`flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold border shadow-sm transition-all ${actionMsg.type === 'success'
+            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : 'bg-red-50 text-red-800 border-red-200'
+            }`}
         >
           {actionMsg.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertCircle size={16} className="text-red-600" />}
           <span>{actionMsg.text}</span>
@@ -734,8 +733,8 @@ export default function OpsEmployees() {
                   onChange={(e) => setGrantForm({ ...grantForm, role: e.target.value })}
                   className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#202B75] bg-white font-medium text-gray-700"
                 >
-                  <option value="Supervisor">Field Officer / Security Supervisor</option>
-                  <option value="Operations Manager">Operations Manager</option>
+                  <option value="Operations Manager">Field Officer / Operations Supervisor</option>
+                  <option value="Supervisor">Security Area Supervisor</option>
                 </select>
               </div>
 
@@ -1003,9 +1002,8 @@ export default function OpsEmployees() {
               {/* Result Alert */}
               {bulkResult && (
                 <div
-                  className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${
-                    bulkResult.success ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'
-                  }`}
+                  className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${bulkResult.success ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
                 >
                   {bulkResult.success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
                   <span className="font-medium">{bulkResult.message}</span>
