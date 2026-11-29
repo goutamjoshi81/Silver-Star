@@ -6,6 +6,7 @@ import {
   CheckCircle2, X, AlertCircle, Phone, Search, Users, FileSpreadsheet,
   Download, UploadCloud, Shield, Check, Loader2, RefreshCw
 } from 'lucide-react'
+import { ClientSearchSelect, EmployeeSearchSelect, SiteSearchSelect } from '../components/SearchableSelect'
 
 export default function OpsDeployment() {
   const [employeesList, setEmployeesList] = useState<any[]>([])
@@ -407,18 +408,18 @@ export default function OpsDeployment() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
+        <div className="flex items-center gap-2 w-full md:w-auto">
           <span className="text-xs text-gray-500 font-bold uppercase whitespace-nowrap">Filter:</span>
-          <select
-            value={activeClientFilter}
-            onChange={e => setActiveClientFilter(e.target.value)}
-            className="text-xs border border-gray-200 rounded-xl px-3 py-2 bg-gray-50 font-semibold text-gray-800 focus:outline-none"
-          >
-            <option value="All">All Corporate Clients ({activeClients.length})</option>
-            {activeClients.map(c => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <div className="w-56">
+            <ClientSearchSelect
+              clients={activeClients}
+              value={activeClientFilter}
+              onChange={setActiveClientFilter}
+              includeAllOption={true}
+              allOptionLabel={`All Corporate Clients (${activeClients.length})`}
+              buttonClassName="!py-2"
+            />
+          </div>
 
           <button
             onClick={loadData}
@@ -667,23 +668,13 @@ export default function OpsDeployment() {
                 <p className="text-[11px] text-indigo-800/80">
                   This Field Officer will see this client and its deployed staff in their mobile app to perform roll-call and verify attendance.
                 </p>
-                <select
+                <EmployeeSearchSelect
+                  employees={fieldOfficers.length > 0 ? fieldOfficers : employeesList}
                   value={selectedOfficerId}
-                  onChange={e => setSelectedOfficerId(e.target.value)}
-                  className="w-full bg-white border border-indigo-200 rounded-xl p-2.5 text-xs font-bold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500"
+                  onChange={setSelectedOfficerId}
+                  placeholder="Search field officer by name, code, phone..."
                   required
-                >
-                  {fieldOfficers.map(off => (
-                    <option key={off.id} value={off.id}>
-                      {off.name} ({off.employeeCode}) — 📞 {off.phone}
-                    </option>
-                  ))}
-                  {fieldOfficers.length === 0 && (
-                    employeesList.map(emp => (
-                      <option key={emp.id} value={emp.id}>{emp.name} ({emp.employeeCode})</option>
-                    ))
-                  )}
-                </select>
+                />
               </div>
 
               {/* STEP 2: DOWNLOAD FORMAT & UPLOAD EXCEL */}
@@ -822,23 +813,13 @@ export default function OpsDeployment() {
             <div className="space-y-3">
               <div>
                 <label className="block font-bold text-gray-700 mb-1">Select Field Officer *</label>
-                <select
+                <EmployeeSearchSelect
+                  employees={fieldOfficers.length > 0 ? fieldOfficers : employeesList}
                   value={quickOfficerId}
-                  onChange={e => setQuickOfficerId(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#202B75]"
+                  onChange={setQuickOfficerId}
+                  placeholder="Search field officer by name, code, phone..."
                   required
-                >
-                  {fieldOfficers.map(off => (
-                    <option key={off.id} value={off.id}>
-                      {off.name} ({off.employeeCode}) — {off.phone}
-                    </option>
-                  ))}
-                  {fieldOfficers.length === 0 && (
-                    employeesList.map(emp => (
-                      <option key={emp.id} value={emp.id}>{emp.name} ({emp.employeeCode})</option>
-                    ))
-                  )}
-                </select>
+                />
               </div>
 
               <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-[11px] text-indigo-800 space-y-1">
@@ -899,45 +880,34 @@ export default function OpsDeployment() {
                     No available employees in the standby reserve pool. All staff are deployed.
                   </p>
                 ) : (
-                  <select
+                  <EmployeeSearchSelect
+                    employees={undeployed}
                     value={selectedEmpId}
-                    onChange={e => setSelectedEmpId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-medium"
+                    onChange={setSelectedEmpId}
+                    placeholder="Search available employee by name, code..."
                     required
-                  >
-                    {undeployed.map(e => (
-                      <option key={e.id} value={e.id}>
-                        {e.name} ({e.employeeCode}) — {e.phone}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
               </div>
 
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">Target Client Work Site *</label>
-                <select
-                  value={deployModal.siteId}
-                  onChange={e => {
-                    const found = sitesList.find(s => s.id === e.target.value) || SITES.find(s => s.id === e.target.value)
+                <SiteSearchSelect
+                  sites={sitesList.filter(s => s.clientId === deployModal.clientId).length > 0
+                    ? sitesList.filter(s => s.clientId === deployModal.clientId)
+                    : sitesList}
+                  value={deployModal.siteId || ''}
+                  onChange={(siteId) => {
+                    const found = sitesList.find(s => s.id === siteId) || SITES.find(s => s.id === siteId)
                     setDeployModal(prev => ({
                       ...prev,
-                      siteId: e.target.value,
+                      siteId,
                       siteName: found?.name,
                     }))
                   }}
-                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-medium"
+                  placeholder="Search client work site..."
                   required
-                >
-                  {sitesList.filter(s => s.clientId === deployModal.clientId).map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.address})
-                    </option>
-                  ))}
-                  {sitesList.filter(s => s.clientId === deployModal.clientId).length === 0 && (
-                    sitesList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)
-                  )}
-                </select>
+                />
               </div>
 
               <div>

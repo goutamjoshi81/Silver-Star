@@ -7,6 +7,7 @@ import {
   FileText, CheckCircle, Clock, Plus, Download, FileSpreadsheet,
   Calendar, Filter, Building2, User, Eye, X, Check
 } from 'lucide-react'
+import { SiteSearchSelect, EmployeeSearchSelect } from '../components/SearchableSelect'
 
 export default function DailyWorkReports() {
   const [reports, setReports] = useState<any[]>(DAILY_WORK_REPORTS)
@@ -229,18 +230,16 @@ export default function DailyWorkReports() {
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-gray-500 font-medium">Site:</span>
-            <select
+          <div className="flex items-center gap-1.5 w-60">
+            <span className="text-gray-500 font-medium text-xs whitespace-nowrap">Site:</span>
+            <SiteSearchSelect
+              sites={sites.length > 0 ? sites : SITES}
               value={selectedSite}
-              onChange={e => setSelectedSite(e.target.value)}
-              className="border border-gray-200 rounded-lg px-2.5 py-1.5 bg-gray-50 font-medium text-gray-700 text-xs focus:outline-none"
-            >
-              <option value="All">All Active Sites</option>
-              {SITES.map(s => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
+              onChange={setSelectedSite}
+              includeAllOption={true}
+              allOptionLabel="All Active Sites"
+              buttonClassName="!py-1.5"
+            />
           </div>
         </div>
       </div>
@@ -440,15 +439,13 @@ export default function DailyWorkReports() {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">Deployment Site *</label>
-                <select
+                <SiteSearchSelect
+                  sites={sites.length > 0 ? sites : SITES}
                   value={newSiteId}
-                  onChange={e => setNewSiteId(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg p-2.5 text-xs font-medium"
-                >
-                  {SITES.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
+                  onChange={setNewSiteId}
+                  placeholder="Select deployment site..."
+                  required
+                />
               </div>
 
               <div>
@@ -464,15 +461,13 @@ export default function DailyWorkReports() {
 
               <div className="col-span-2">
                 <label className="block font-semibold text-gray-700 mb-1">Reporting Supervisor *</label>
-                <select
+                <EmployeeSearchSelect
+                  employees={employees.length > 0 ? employees : EMPLOYEES}
                   value={newSupervisor}
-                  onChange={e => setNewSupervisor(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg p-2.5 text-xs font-medium"
-                >
-                  {EMPLOYEES.slice(0, 5).map(e => (
-                    <option key={e.id} value={e.id}>{e.name} ({e.employeeCode})</option>
-                  ))}
-                </select>
+                  onChange={setNewSupervisor}
+                  placeholder="Select reporting supervisor..."
+                  required
+                />
               </div>
 
               <div className="col-span-2">

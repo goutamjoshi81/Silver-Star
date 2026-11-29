@@ -5,6 +5,7 @@ import {
   RefreshCw, X, Search, CheckCircle2, Clock, Calendar, Users, Building,
   Shield, Check, ExternalLink, Plus, MapPin, Loader2, Radio
 } from 'lucide-react'
+import { ClientSearchSelect, EmployeeSearchSelect, SiteSearchSelect } from '../components/SearchableSelect'
 
 export default function NightPatrolling() {
   const [patrolLogs, setPatrolLogs] = useState<any[]>(PATROL_LOGS)
@@ -656,11 +657,12 @@ export default function NightPatrolling() {
               {assignmentForm.locationType === 'client' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
                   <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Corporate Client *</label>
-                    <select
+                    <ClientSearchSelect
+                      label="Corporate Client"
+                      required
+                      clients={clientsList}
                       value={assignmentForm.clientId}
-                      onChange={e => {
-                        const newCliId = e.target.value
+                      onChange={newCliId => {
                         const matchingSite = sitesList.find(s => s.clientId === newCliId)
                         setAssignmentForm(prev => ({
                           ...prev,
@@ -668,30 +670,21 @@ export default function NightPatrolling() {
                           siteId: matchingSite?.id || prev.siteId,
                         }))
                       }}
-                      className="w-full bg-white border border-gray-200 rounded-xl p-2.5 text-xs font-semibold"
-                    >
-                      {clientsList.map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-gray-700 mb-1">Target Client Work Site *</label>
-                    <select
+                    <SiteSearchSelect
+                      label="Target Client Work Site"
+                      required
+                      sites={
+                        sitesList.filter(s => s.clientId === assignmentForm.clientId).length > 0
+                          ? sitesList.filter(s => s.clientId === assignmentForm.clientId)
+                          : sitesList
+                      }
                       value={assignmentForm.siteId}
-                      onChange={e => setAssignmentForm(prev => ({ ...prev, siteId: e.target.value }))}
-                      className="w-full bg-white border border-gray-200 rounded-xl p-2.5 text-xs font-semibold"
-                    >
-                      {sitesList
-                        .filter(s => s.clientId === assignmentForm.clientId)
-                        .map(s => (
-                          <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                      {sitesList.filter(s => s.clientId === assignmentForm.clientId).length === 0 && (
-                        sitesList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)
-                      )}
-                    </select>
+                      onChange={siteId => setAssignmentForm(prev => ({ ...prev, siteId }))}
+                    />
                   </div>
                 </div>
               ) : (
@@ -760,24 +753,14 @@ export default function NightPatrolling() {
 
               {/* SELECT FIELD OFFICER */}
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Select Field Officer for this Patrol *</label>
-                <select
-                  value={assignmentForm.officerId}
-                  onChange={e => setAssignmentForm(prev => ({ ...prev, officerId: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-indigo-600"
+                <EmployeeSearchSelect
+                  label="Select Field Officer for this Patrol"
                   required
-                >
-                  {fieldOfficers.map(off => (
-                    <option key={off.id} value={off.id}>
-                      {off.name} ({off.employeeCode}) — 📞 {off.phone}
-                    </option>
-                  ))}
-                  {fieldOfficers.length === 0 && (
-                    employeesList.map(emp => (
-                      <option key={emp.id} value={emp.id}>{emp.name} ({emp.employeeCode})</option>
-                    ))
-                  )}
-                </select>
+                  employees={fieldOfficers.length > 0 ? fieldOfficers : employeesList}
+                  value={assignmentForm.officerId}
+                  onChange={officerId => setAssignmentForm(prev => ({ ...prev, officerId }))}
+                  placeholder="Search field officer by name, code, phone..."
+                />
               </div>
 
               {/* CHECKPOINT & SHIFT */}

@@ -28,7 +28,7 @@ export default function EmployeeOnboarding() {
   const handleWizardSuccess = (newEmp: any) => {
     setShowWizard(false)
     loadEmployees()
-    setSuccessToast(`HR Handover Complete: ${newEmp.name} (${newEmp.employeeCode}) saved to PostgreSQL database!`)
+    setSuccessToast(`HR Onboarding Complete: ${newEmp.name} (${newEmp.employeeCode}) registered with photo ID!`)
     setTimeout(() => setSuccessToast(null), 6000)
   }
 
@@ -37,13 +37,13 @@ export default function EmployeeOnboarding() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-[#202B75]">Employee Onboarding Pipeline (HR)</h2>
-          <p className="text-xs text-gray-500">9-step digital onboarding: Registration → Verification → Ops Handover</p>
+          <p className="text-xs text-gray-500">8-step digital onboarding: Registration → Verification → ID & Provisioning</p>
         </div>
         <button
           onClick={() => setShowWizard(true)}
-          className="flex items-center gap-2 bg-[#202B75] text-white text-xs px-4 py-2.5 rounded-lg hover:bg-[#161f56] transition-colors font-semibold shadow-md shadow-[#202B75]/20"
+          className="flex items-center gap-2 bg-[#202B75] text-white text-xs px-4 py-2.5 rounded-lg hover:bg-[#161f56] transition-colors font-semibold shadow-md shadow-[#202B75]/20 cursor-pointer"
         >
-          <Plus size={14} className="text-[#26BCEE]" /> + Launch 9-Step Onboarding Wizard
+          <Plus size={14} className="text-[#26BCEE]" /> + Launch 8-Step Onboarding Wizard
         </button>
       </div>
 
@@ -57,12 +57,12 @@ export default function EmployeeOnboarding() {
       {/* Pipeline stages visual */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">
-          Silver Star 9-Step Digital Onboarding Pipeline
+          Silver Star 8-Step Digital Onboarding Pipeline
         </h3>
         <div className="flex flex-wrap gap-2 items-center">
           {[
-            'Registration', 'Demographics', 'Document Upload', 'eKYC Verification',
-            'HR Review', 'ID Generation', 'QR ID Card', 'Account Provisioning', 'Ops Handover'
+            'Registration', 'Demographics & Photo', 'Document Upload', 'eKYC Verification',
+            'HR Review', 'ID Generation', 'QR ID Card', 'Account Provisioning'
           ].map((step, i) => (
             <div key={i} className="flex items-center gap-2">
               <div className="flex flex-col items-center">
@@ -71,7 +71,7 @@ export default function EmployeeOnboarding() {
                 }`}>{i + 1}</div>
                 <span className="text-[9px] text-gray-500 mt-1 text-center max-w-14 leading-tight">{step}</span>
               </div>
-              {i < 8 && <div className={`h-0.5 w-4 mb-4 ${i < 4 ? 'bg-[#26BCEE]' : 'bg-gray-200'}`} />}
+              {i < 7 && <div className={`h-0.5 w-4 mb-4 ${i < 4 ? 'bg-[#26BCEE]' : 'bg-gray-200'}`} />}
             </div>
           ))}
         </div>

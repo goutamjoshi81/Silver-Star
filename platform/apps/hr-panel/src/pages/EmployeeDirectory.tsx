@@ -184,8 +184,12 @@ export default function EmployeeDirectory() {
                 {/* Employee Header */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 bg-[#202B75] text-white rounded-full flex items-center justify-center font-bold text-sm shadow">
-                      {emp.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                    <div className="w-11 h-11 bg-[#202B75] text-white rounded-full flex items-center justify-center font-bold text-sm shadow overflow-hidden flex-shrink-0">
+                      {emp.photo ? (
+                        <img src={emp.photo} alt={emp.name} className="w-full h-full object-cover object-top" />
+                      ) : (
+                        emp.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')
+                      )}
                     </div>
                     <div>
                       <h3 className="font-bold text-gray-900 text-sm">{emp.name}</h3>
@@ -305,8 +309,19 @@ export default function EmployeeDirectory() {
                   return (
                     <tr key={emp.id} className="hover:bg-gray-50/80 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-gray-900">{emp.name}</div>
-                        <div className="text-[10px] text-gray-400">{emp.email}</div>
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-[#202B75]/10 flex items-center justify-center font-bold text-xs text-[#202B75] overflow-hidden flex-shrink-0 border border-gray-200">
+                            {emp.photo ? (
+                              <img src={emp.photo} alt={emp.name} className="w-full h-full object-cover object-top" />
+                            ) : (
+                              emp.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-bold text-gray-900">{emp.name}</div>
+                            <div className="text-[10px] text-gray-400">{emp.email}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-[#202B75]">{emp.employeeCode}</td>
                       <td className="px-4 py-3">

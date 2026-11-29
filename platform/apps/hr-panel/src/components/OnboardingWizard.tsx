@@ -1,24 +1,23 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   DEPARTMENTS, DESIGNATIONS, BRANCHES, SHIFTS, SITES, CLIENTS, EMPLOYEES, COMPANY, api
 } from '@mock/mockData'
 import {
   User, MapPin, FileText, ShieldCheck, CheckCircle2, CreditCard,
-  QrCode, Key, Truck, ChevronRight, ChevronLeft, Upload, Check,
-  AlertTriangle, Phone, Mail, Building2, Download, Printer, RefreshCw, X
+  QrCode, Key, ChevronRight, ChevronLeft, Upload, Check,
+  AlertTriangle, Phone, Mail, Building2, Download, Printer, RefreshCw, X, Camera
 } from 'lucide-react'
 import SilverStarIDCard from './SilverStarIDCard'
 
-const NINE_STEPS = [
+const EIGHT_STEPS = [
   { num: 1, title: 'Registration', desc: 'Job & branch mapping' },
-  { num: 2, title: 'Demographics', desc: 'Personal & contact info' },
+  { num: 2, title: 'Demographics', desc: 'Personal, contact & photo' },
   { num: 3, title: 'Documents', desc: 'Certificates & identity' },
   { num: 4, title: 'eKYC Verification', desc: 'Digital biometric/QR' },
   { num: 5, title: 'HR Review', desc: 'Compliance & salary' },
   { num: 6, title: 'ID Generation', desc: 'Official SS code' },
   { num: 7, title: 'QR ID Card', desc: 'Physical & digital badge' },
-  { num: 8, title: 'Provisioning', desc: 'App access & SMS dispatch' },
-  { num: 9, title: 'Ops Handover', desc: 'Site & shift allocation' },
+  { num: 8, title: 'Provisioning', desc: 'App access & activation' },
 ]
 
 interface WizardProps {
@@ -38,6 +37,8 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
   const [recruiterName, setRecruiterName] = useState('Pooja Saxena (HR Exec)')
 
   // Step 2: Demographics State
+  const [photo, setPhoto] = useState<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const [fullName, setFullName] = useState('Vikramaditya Singh')
   const [dob, setDob] = useState('1994-06-12')
   const [gender, setGender] = useState('Male')
@@ -96,39 +97,18 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
   const [smsDispatched, setSmsDispatched] = useState(false)
   const [appUsername, setAppUsername] = useState('SS-10008')
   const [tempPassword, setTempPassword] = useState('SilverStar@2026')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Step 9: Operations Handover
-  const [handoverClientId, setHandoverClientId] = useState('CLI001')
-  const [handoverSiteId, setHandoverSiteId] = useState('SITE001')
-  const [handoverShiftId, setHandoverShiftId] = useState('SHF001')
-  const [handoverSupervisorId, setHandoverSupervisorId] = useState('EMP003')
-  const [deploymentDate, setDeploymentDate] = useState('2026-11-06')
-  const [isHandedOver, setIsHandedOver] = useState(false)
-
-  // Live PostgreSQL records for Clients, Sites & Staff
-  const [clientList, setClientList] = useState<any[]>(CLIENTS)
-  const [siteList, setSiteList] = useState<any[]>(SITES)
+  // Live PostgreSQL records for Staff Code Generation
   const [employeeList, setEmployeeList] = useState<any[]>(EMPLOYEES)
 
   useEffect(() => {
     let isMounted = true
     const fetchData = async () => {
       try {
-        const [cData, sData, eData] = await Promise.all([
-          api.getClients().catch(() => []),
-          api.getSites().catch(() => []),
-          api.getEmployees().catch(() => []),
-        ])
+        const eData = await api.getEmployees().catch(() => [])
         if (!isMounted) return
 
-        if (Array.isArray(cData) && cData.length > 0) {
-          setClientList(cData)
-          setHandoverClientId(cData[0].id)
-        }
-        if (Array.isArray(sData) && sData.length > 0) {
-          setSiteList(sData)
-          setHandoverSiteId(sData[0].id)
-        }
         if (Array.isArray(eData) && eData.length > 0) {
           setEmployeeList(eData)
           const nextCode = `SS-${10001 + eData.length}`
@@ -143,10 +123,23 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
     return () => { isMounted = false }
   }, [])
 
-  const handleClientChange = (clientId: string) => {
-    setHandoverClientId(clientId)
-    const matching = siteList.filter(s => s.clientId === clientId)
-    setHandoverSiteId(matching.length > 0 ? matching[0].id : '')
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (JPEG, PNG, WEBP).')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Photo file size must be less than 5MB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = (evt) => {
+      const dataUrl = evt.target?.result as string
+      setPhoto(dataUrl)
+    }
+    reader.readAsDataURL(file)
   }
 
   // Handlers
@@ -159,11 +152,12 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
     }, 1500)
   }
 
-  const handleFinishHandover = async () => {
-    setIsHandedOver(true)
+  const handleFinishOnboarding = async () => {
+    setIsSubmitting(true)
     const newEmp = {
       employeeCode: generatedEmpCode,
       name: fullName,
+      photo: photo || null,
       dob: dob || null,
       gender,
       maritalStatus,
@@ -183,8 +177,6 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
       onboardingStatus: 'Approved',
       kycStatus: 'Verified',
       kycMethod,
-      deployedSiteId: handoverSiteId || null,
-      deployedClientId: handoverClientId || null,
       branchId,
       status: 'Active',
       bankName,
@@ -195,18 +187,6 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
 
     try {
       const savedEmp = await api.createEmployee(newEmp)
-      
-      // Auto-deploy if site/client selected
-      if (handoverSiteId && handoverClientId) {
-        await api.createDeployment({
-          siteId: handoverSiteId,
-          clientId: handoverClientId,
-          employeeId: savedEmp.id,
-          shiftId: handoverShiftId,
-          startDate: deploymentDate || new Date().toISOString().split('T')[0],
-          deployedBy: 'HR Onboarding Wizard',
-        }).catch(err => console.warn('Deployment save error:', err))
-      }
 
       // Auto-save uploaded documents to database
       if (uploadedDocs.photoId?.name) {
@@ -229,7 +209,6 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
       onSuccess(savedEmp)
     } catch (err: any) {
       console.error('Failed to save to PostgreSQL database:', err)
-      // Still notify user or fallback
       onSuccess(newEmp)
     }
   }
@@ -246,7 +225,7 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
             </div>
             <div>
               <h2 className="text-sm md:text-base font-bold tracking-wide">
-                Employee Onboarding Engine — 9-Step Standard Protocol
+                Employee Onboarding Engine — 8-Step Standard Protocol
               </h2>
               <p className="text-xs text-[#26BCEE]">
                 Silver Star Facility Management Pvt. Ltd. · End-to-End Workforce Provisioning
@@ -261,10 +240,10 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
           </button>
         </div>
 
-        {/* 9-Step Horizontal Progress Stepper */}
+        {/* 8-Step Horizontal Progress Stepper */}
         <div className="bg-gray-50 border-b border-gray-200 px-6 py-3 flex-shrink-0 overflow-x-auto">
-          <div className="flex items-center justify-between min-w-[760px] gap-2">
-            {NINE_STEPS.map((s) => {
+          <div className="flex items-center justify-between min-w-[720px] gap-2">
+            {EIGHT_STEPS.map((s) => {
               const isPast = s.num < currentStep
               const isCurrent = s.num === currentStep
               return (
@@ -292,7 +271,7 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
                     </p>
                     <p className="text-[10px] text-gray-400 leading-none">{s.desc}</p>
                   </div>
-                  {s.num < 9 && <ChevronRight size={14} className="text-gray-300 ml-1" />}
+                  {s.num < 8 && <ChevronRight size={14} className="text-gray-300 ml-1" />}
                 </div>
               )
             })}
@@ -411,8 +390,82 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
                   Step 2: Demographic & Profile Capture
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Capture full legal identification, emergency kin, blood group and multi-point residence coordinates.
+                  Capture full legal identification, photograph, emergency kin, blood group and multi-point residence coordinates.
                 </p>
+              </div>
+
+              {/* Employee Photograph Upload Section */}
+              <div className="bg-gradient-to-r from-blue-50/80 via-slate-50 to-indigo-50/50 border border-blue-200/80 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-5 shadow-xs">
+                <div
+                  className="relative group cursor-pointer flex-shrink-0"
+                  onClick={() => photoInputRef.current?.click()}
+                  title="Click to upload or change employee photo"
+                >
+                  {photo ? (
+                    <div className="relative w-24 h-28 rounded-2xl overflow-hidden border-2 border-[#202B75] shadow-md bg-white">
+                      <img src={photo} alt={fullName} className="w-full h-full object-cover object-top" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-semibold gap-1">
+                        <Camera size={16} />
+                        <span>Change Photo</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-24 h-28 rounded-2xl border-2 border-dashed border-blue-300 hover:border-[#202B75] bg-white flex flex-col items-center justify-center text-center p-2 transition-all shadow-xs group-hover:bg-blue-50/50">
+                      <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-[#202B75] mb-1 group-hover:scale-105 transition-transform">
+                        <Camera size={20} />
+                      </div>
+                      <span className="text-[10px] font-bold text-[#202B75]">Upload Photo</span>
+                      <span className="text-[9px] text-gray-400">Passport / ID</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 text-center sm:text-left space-y-1.5">
+                  <div className="flex items-center gap-2 justify-center sm:justify-start flex-wrap">
+                    <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                      <Camera size={14} className="text-[#202B75]" /> Candidate Official Photograph *
+                    </h4>
+                    {photo ? (
+                      <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+                        <Check size={10} /> Photo Attached
+                      </span>
+                    ) : (
+                      <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                        Photo Required for Smart Badge
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-gray-500 max-w-xl">
+                    Attach candidate's formal front-facing passport photograph (JPEG, PNG, WEBP). This photo is permanently printed on the official <strong>Smart QR ID Card</strong> and provisioned in the mobile verification registry.
+                  </p>
+                  <div className="flex items-center gap-2 justify-center sm:justify-start pt-1">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoSelect}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="px-3.5 py-1.5 bg-[#202B75] hover:bg-[#161f56] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                    >
+                      <Upload size={12} />
+                      <span>{photo ? 'Replace Photograph' : 'Upload Employee Photo'}</span>
+                    </button>
+                    {photo && (
+                      <button
+                        type="button"
+                        onClick={() => setPhoto(null)}
+                        className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <X size={12} />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Personal Info */}
@@ -883,6 +936,7 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
                   name={fullName.toUpperCase() || 'NEW EMPLOYEE'}
                   designation={DESIGNATIONS.find(d => d.id === designationId)?.name || 'Security Officer'}
                   employeeCode={generatedEmpCode}
+                  photo={photo}
                   phone1={primaryPhone || '+91 9620000494'}
                   phone2={altPhone || '+91 9620008783'}
                   bloodGroup={bloodGroup}
@@ -908,17 +962,17 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
           )}
 
           {/* ========================================================================= */}
-          {/* STEP 8: ACCOUNT PROVISIONING */}
+          {/* STEP 8: ACCOUNT PROVISIONING & FINALIZATION */}
           {/* ========================================================================= */}
           {currentStep === 8 && (
             <div className="space-y-5 animate-in fade-in duration-200">
               <div className="border-b border-gray-100 pb-3">
                 <h3 className="text-base font-bold text-[#202B75] flex items-center gap-2">
                   <span className="w-6 h-6 rounded-md bg-[#202B75]/10 text-[#202B75] flex items-center justify-center text-xs">8</span>
-                  Step 8: Employee Mobile App Account Provisioning
+                  Step 8: Employee Mobile App Account Provisioning & Registration
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Generate self-service mobile app login credentials and dispatch welcome notification via SMS.
+                  Generate self-service mobile app credentials, dispatch welcome notification via SMS, and finalize candidate onboarding.
                 </p>
               </div>
 
@@ -945,7 +999,7 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
                 {!smsDispatched ? (
                   <button
                     onClick={() => setSmsDispatched(true)}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm"
+                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                   >
                     <Mail size={14} /> Dispatch Credentials via SMS (Demo)
                   </button>
@@ -956,106 +1010,21 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
                   </div>
                 )}
               </div>
-            </div>
-          )}
 
-          {/* ========================================================================= */}
-          {/* STEP 9: OPERATIONS HANDOVER */}
-          {/* ========================================================================= */}
-          {currentStep === 9 && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="border-b border-gray-100 pb-3">
-                <h3 className="text-base font-bold text-[#202B75] flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-[#202B75]/10 text-[#202B75] flex items-center justify-center text-xs">9</span>
-                  Step 9: Operations Handover & Field Deployment Roster
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Complete the HR-to-Operations handover by deploying the onboarded staff to an active client facility.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Target Client Corporate Account</label>
-                  <select
-                    value={handoverClientId}
-                    onChange={(e) => handleClientChange(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg p-2.5 bg-white text-xs font-semibold focus:ring-2 focus:ring-[#202B75]"
-                  >
-                    <option value="">-- No Direct Client (Pool Staff) --</option>
-                    {clientList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Deployment Facility / Site</label>
-                  <select
-                    value={handoverSiteId}
-                    onChange={(e) => setHandoverSiteId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg p-2.5 bg-white text-xs font-semibold focus:ring-2 focus:ring-[#202B75]"
-                  >
-                    <option value="">-- No Immediate Site Deployment --</option>
-                    {siteList
-                      .filter(s => !handoverClientId || s.clientId === handoverClientId)
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>{s.name} ({s.geofenceRadius || 100}m Geofence)</option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Assigned Working Shift *</label>
-                  <select
-                    value={handoverShiftId}
-                    onChange={(e) => setHandoverShiftId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg p-2.5 bg-white text-xs"
-                  >
-                    {SHIFTS.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.startTime} - {s.endTime})</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Reporting Area Supervisor</label>
-                  <select
-                    value={handoverSupervisorId}
-                    onChange={(e) => setHandoverSupervisorId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg p-2.5 bg-white text-xs"
-                  >
-                    <option value="">-- Operations Supervisor Pool --</option>
-                    {employeeList.filter(e => e.designationId === 'DES002' || e.designationId === 'DES004').map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.employeeCode})</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1">First Day On Duty *</label>
-                  <input
-                    type="date"
-                    value={deploymentDate}
-                    onChange={(e) => setDeploymentDate(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg p-2.5 text-xs font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 space-y-1">
+              {/* Ready to Finalize Banner */}
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 space-y-1.5 max-w-xl mx-auto">
                 <p className="font-bold flex items-center gap-1.5 text-sm">
                   <CheckCircle2 size={16} className="text-emerald-600" />
-                  Ready to Complete Handover to Operations
+                  Ready to Complete HR Onboarding
                 </p>
                 <p>
-                  Upon clicking <strong>Complete Handover</strong>, employee <strong>{generatedEmpCode} ({fullName})</strong> will immediately be:
+                  Upon clicking <strong>Complete Onboarding</strong>, employee <strong>{generatedEmpCode} ({fullName})</strong> will immediately be:
                 </p>
                 <ul className="list-disc list-inside space-y-0.5 text-[11px] text-emerald-700 pt-1">
-                  <li>Marked as <strong>Approved & Onboarded</strong> in Super Admin & HR directories</li>
-                  <li>Deployed to <strong>{siteList.find(s => s.id === handoverSiteId)?.name || 'Central Operations Pool'}</strong> on the live Operations roster</li>
-                  <li>Enabled for <strong>Geofenced Punch-In</strong> on the Employee Mobile App</li>
-                  <li>Included in the Client Mobile App headcount for <strong>{clientList.find(c => c.id === handoverClientId)?.name || 'General Reserve'}</strong></li>
+                  <li>Enrolled as <strong>Active & Approved</strong> in PostgreSQL workforce records</li>
+                  <li>Issued an official <strong>Smart QR ID Card</strong> linked to their biometric profile</li>
+                  <li>Authorized for <strong>Employee Self-Service Mobile App</strong> login</li>
+                  <li>Ready for deployment by Operations team as needed</li>
                 </ul>
               </div>
             </div>
@@ -1067,32 +1036,32 @@ export default function OnboardingWizard({ onClose, onSuccess }: WizardProps) {
         <div className="bg-gray-50 border-t border-gray-200 px-6 py-3.5 flex items-center justify-between flex-shrink-0">
           <button
             onClick={() => currentStep > 1 ? setCurrentStep(c => c - 1) : onClose()}
-            className="flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
+            className="flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
           >
             <ChevronLeft size={14} />
             {currentStep > 1 ? 'Previous Step' : 'Cancel'}
           </button>
 
           <div className="text-xs font-bold text-gray-500">
-            Step {currentStep} of 9
+            Step {currentStep} of 8
           </div>
 
-          {currentStep < 9 ? (
+          {currentStep < 8 ? (
             <button
               onClick={() => setCurrentStep(c => c + 1)}
-              className="flex items-center gap-1.5 px-5 py-2.5 bg-[#202B75] hover:bg-[#161f56] text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-[#202B75]/20"
+              className="flex items-center gap-1.5 px-5 py-2.5 bg-[#202B75] hover:bg-[#161f56] text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-[#202B75]/20 cursor-pointer"
             >
               <span>Continue to Step {currentStep + 1}</span>
               <ChevronRight size={14} />
             </button>
           ) : (
             <button
-              onClick={handleFinishHandover}
-              disabled={isHandedOver}
-              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/30 disabled:opacity-50"
+              onClick={handleFinishOnboarding}
+              disabled={isSubmitting}
+              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/30 disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 size={16} />
-              <span>{isHandedOver ? 'Handing Over to Ops...' : 'Complete 9-Step Onboarding'}</span>
+              <span>{isSubmitting ? 'Finalizing Onboarding...' : 'Complete Onboarding'}</span>
             </button>
           )}
         </div>

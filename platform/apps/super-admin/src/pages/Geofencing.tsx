@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { SITES, CLIENTS, EMPLOYEES, api } from '@mock/mockData'
 import { MapPin, Circle, Eye, Edit2, X, Radio, Compass, Save, CheckCircle2, ExternalLink, Loader2, AlertOctagon, Check, Search, Plus } from 'lucide-react'
+import { ClientSearchSelect } from '../components/SearchableSelect'
 
 export default function Geofencing() {
   const [sites, setSites] = useState<any[]>(SITES)
@@ -644,15 +645,13 @@ export default function Geofencing() {
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Corporate Client *</label>
-                  <select
+                  <ClientSearchSelect
+                    clients={clients}
                     value={emergencyForm.clientId}
-                    onChange={e => setEmergencyForm(prev => ({ ...prev, clientId: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-semibold bg-white"
-                  >
-                    {clients.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                    onChange={id => setEmergencyForm(prev => ({ ...prev, clientId: id }))}
+                    placeholder="Search corporate client..."
+                    required
+                  />
                 </div>
               </div>
 

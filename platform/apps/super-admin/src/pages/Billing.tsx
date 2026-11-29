@@ -7,6 +7,7 @@ import {
   Receipt, CheckCircle2, Clock, AlertTriangle, FileText, Download,
   Upload, Plus, Building2, Calendar, FileSpreadsheet, X, Check, ShieldCheck
 } from 'lucide-react'
+import { ClientSearchSelect } from '../components/SearchableSelect'
 
 export default function Billing() {
   const [contracts, setContracts] = useState<any[]>(CONTRACT_BILLINGS)
@@ -380,15 +381,13 @@ export default function Billing() {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="col-span-2">
                 <label className="block font-semibold text-gray-700 mb-1">Client Organization *</label>
-                <select
+                <ClientSearchSelect
+                  clients={clients.length > 0 ? clients : CLIENTS}
                   value={selectedClient}
-                  onChange={e => setSelectedClient(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg p-2.5 text-xs font-medium"
-                >
-                  {CLIENTS.map(c => (
-                    <option key={c.id} value={c.id}>{c.name} ({c.id})</option>
-                  ))}
-                </select>
+                  onChange={setSelectedClient}
+                  placeholder="Search corporate client..."
+                  required
+                />
               </div>
 
               <div>

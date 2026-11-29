@@ -4,6 +4,7 @@ import {
   Shield, Plus, Check, UserCheck, Key, X, Search, Trash2,
   RefreshCw, AlertCircle, Lock, User, Mail, Building2, CheckCircle2
 } from 'lucide-react'
+import { ClientSearchSelect, EmployeeSearchSelect } from '../components/SearchableSelect'
 
 interface SystemUser {
   id: string
@@ -501,19 +502,13 @@ export default function UserRoles() {
                   <label className="block font-semibold text-emerald-900 text-xs">
                     Link to Corporate Client Account <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    required
+                  <ClientSearchSelect
+                    clients={clients}
                     value={newUser.clientId}
-                    onChange={(e) => setNewUser({ ...newUser, clientId: e.target.value })}
-                    className="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white font-medium focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="">-- Select Client Organization --</option>
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.id})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(id) => setNewUser({ ...newUser, clientId: id })}
+                    placeholder="Search client organization..."
+                    required
+                  />
                   <p className="text-[10px] text-emerald-700">
                     User will only have dashboard and ticket access for this corporate client account.
                   </p>
@@ -526,18 +521,13 @@ export default function UserRoles() {
                   <label className="block font-semibold text-[#202B75] text-xs">
                     Link to Employee Profile (Optional)
                   </label>
-                  <select
+                  <EmployeeSearchSelect
+                    employees={employees}
                     value={newUser.employeeId}
-                    onChange={(e) => setNewUser({ ...newUser, employeeId: e.target.value })}
-                    className="w-full border border-blue-300 rounded-lg p-2 text-xs bg-white font-medium focus:ring-2 focus:ring-[#202B75]"
-                  >
-                    <option value="">-- Select Employee Record --</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.name} ({emp.employeeCode}) - {emp.designationName || 'Staff'}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(id) => setNewUser({ ...newUser, employeeId: id })}
+                    placeholder="Search employee by name, code..."
+                    allowClear
+                  />
                 </div>
               )}
 

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { DEPARTMENTS, DESIGNATIONS, SITES, CLIENTS, api, downloadEmployeeTemplate, downloadEmployeeExcelTemplate, parseSpreadsheetFile, mapEmployeeCsvRows } from '@mock/mockData'
-import { Search, Eye, Edit2, Filter, X, User, Phone, Mail, MapPin, Briefcase, Trash2, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Search, Eye, Edit2, Filter, X, User, Phone, Mail, MapPin, Briefcase, Trash2, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, Camera } from 'lucide-react'
 
 export default function Employees() {
   const [employees, setEmployees] = useState<any[]>([])
@@ -80,6 +80,30 @@ export default function Employees() {
         alert(`Error deleting employee: ${err.message}`)
       }
     }
+  }
+
+  const modalPhotoInputRef = useRef<HTMLInputElement>(null)
+
+  const handleUpdateProfilePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file || !selected) return
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (JPEG, PNG, WEBP).')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = async (evt) => {
+      const dataUrl = evt.target?.result as string
+      try {
+        await api.updateEmployee(selected, { photo: dataUrl })
+        setEmployees(prev => prev.map(em => em.id === selected ? { ...em, photo: dataUrl } : em))
+      } catch (err: any) {
+        console.error('Failed to update employee photo:', err)
+        // Update local state fallback
+        setEmployees(prev => prev.map(em => em.id === selected ? { ...em, photo: dataUrl } : em))
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const filtered = employees.filter(e => {
@@ -164,10 +188,14 @@ export default function Employees() {
               <tr key={emp.id} className="hover:bg-gray-50/50 transition-colors">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-[#202B75]/10 rounded-full flex items-center justify-center">
-                      <span className="text-[#202B75] text-xs font-bold">
-                        {emp.name.split(' ').map(n => n[0]).join('').slice(0,2)}
-                      </span>
+                    <div className="w-9 h-9 bg-[#202B75]/10 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 border border-gray-200">
+                      {emp.photo ? (
+                        <img src={emp.photo} alt={emp.name} className="w-full h-full object-cover object-top" />
+                      ) : (
+                        <span className="text-[#202B75] text-xs font-bold">
+                          {emp.name.split(' ').map((n: string) => n[0]).join('').slice(0,2)}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <p className="font-medium text-gray-900">{emp.name}</p>
@@ -222,13 +250,39 @@ export default function Employees() {
             <div className="p-6 space-y-5">
               {/* Header */}
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-[#202B75] rounded-xl flex items-center justify-center">
-                  <span className="text-white text-xl font-bold">
-                    {emp.name.split(' ').map(n => n[0]).join('').slice(0,2)}
-                  </span>
+                <div className="relative group w-16 h-16 bg-[#202B75] rounded-xl flex items-center justify-center overflow-hidden flex-shrink-0 border-2 border-gray-100 shadow-xs">
+                  {emp.photo ? (
+                    <img src={emp.photo} alt={emp.name} className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <span className="text-white text-xl font-bold">
+                      {emp.name.split(' ').map((n: string) => n[0]).join('').slice(0,2)}
+                    </span>
+                  )}
+                  <input
+                    type="file"
+                    ref={modalPhotoInputRef}
+                    accept="image/*"
+                    onChange={handleUpdateProfilePhoto}
+                    className="hidden"
+                  />
+                  <button
+                    onClick={() => modalPhotoInputRef.current?.click()}
+                    title="Change Photo"
+                    className="absolute inset-0 bg-black/50 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
+                  >
+                    <Camera size={18} />
+                  </button>
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-gray-900">{emp.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-gray-900">{emp.name}</h3>
+                    <button
+                      onClick={() => modalPhotoInputRef.current?.click()}
+                      className="text-[11px] text-blue-600 hover:text-blue-800 underline flex items-center gap-1 font-medium cursor-pointer"
+                    >
+                      <Camera size={12} /> Change Photo
+                    </button>
+                  </div>
                   <p className="text-sm text-[#26BCEE] font-medium">{emp.employeeCode}</p>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${emp.status === 'Active' ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-100 text-gray-500'}`}>
                     {emp.status}

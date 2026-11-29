@@ -5,6 +5,7 @@ import {
   X, RefreshCw, Compass, Plus, Save, AlertCircle, Info, ExternalLink, Loader2,
   Search, Check, Building, AlertOctagon, Calendar
 } from 'lucide-react'
+import { ClientSearchSelect } from '../components/SearchableSelect'
 
 export default function GeofenceControl() {
   const [sitesList, setSitesList] = useState<any[]>(SITES)
@@ -16,6 +17,7 @@ export default function GeofenceControl() {
 
   // Top Search State
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const [clientsList, setClientsList] = useState<any[]>(CLIENTS)
 
   // Add Manual Geofence Location Modal State
   const [showAddModal, setShowAddModal] = useState(false)
@@ -38,6 +40,9 @@ export default function GeofenceControl() {
   // Fetch live sites from database on mount
   useEffect(() => {
     let isMounted = true
+    api.getClients().then(cls => {
+      if (isMounted && cls && cls.length > 0) setClientsList(cls)
+    }).catch(() => {})
     api.getSites().then(data => {
       if (!isMounted || !data || data.length === 0) return
       setSitesList(data)
@@ -864,15 +869,13 @@ export default function GeofenceControl() {
 
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Associated Corporate Client *</label>
-                  <select
+                  <ClientSearchSelect
+                    clients={clientsList.length > 0 ? clientsList : CLIENTS}
                     value={manualForm.clientId}
-                    onChange={e => setManualForm(prev => ({ ...prev, clientId: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-semibold bg-white"
-                  >
-                    {CLIENTS.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                    onChange={id => setManualForm(prev => ({ ...prev, clientId: id }))}
+                    placeholder="Search corporate client..."
+                    required
+                  />
                 </div>
               </div>
 
