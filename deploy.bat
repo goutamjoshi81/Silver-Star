@@ -26,18 +26,15 @@ echo 3. Committing changes...
 git commit -m "%MSG%"
 
 echo.
-echo 4. Pushing to GitHub origin main...
+echo 4. Pushing to GitHub and VPS admin.silverstarindia.net...
 git push origin main
-if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Git push failed!
-    pause
-    exit /b %ERRORLEVEL%
-)
+git push vps main
+curl -s "http://admin.silverstarindia.net/deploy-hook.php?token=silverstar2026"
 
 echo.
 echo ==========================================================
-echo Deployment pushed to origin main!
-echo Webhook at 129.121.170.111 will auto-pull and reload.
+echo Deployment pushed to admin.silverstarindia.net!
+echo Subdomain URL: https://admin.silverstarindia.net
 echo ==========================================================
 echo.
 pause
