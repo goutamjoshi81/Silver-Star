@@ -5,6 +5,11 @@
 // ============================================================
 
 import * as XLSX from 'xlsx';
+import {
+  CLIENT_TEMPLATE_XLSX_B64,
+  EMPLOYEE_TEMPLATE_XLSX_B64,
+  DEPLOYMENT_TEMPLATE_XLSX_B64
+} from './styledTemplatesData';
 
 export interface ExportColumn {
   header: string;
@@ -831,92 +836,35 @@ export function downloadClientTemplate() {
   URL.revokeObjectURL(url);
 }
 
+function downloadBase64Xlsx(base64Data: string, filename: string) {
+  try {
+    const byteCharacters = atob(base64Data);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    console.error('Failed to trigger base64 file download:', err);
+  }
+}
+
 /**
- * Download Client Bulk Upload Excel (.xlsx) Template with multi-sheet validation rules
+ * Download Client Bulk Upload Excel (.xlsx) Template with corporate branding, guidelines & validation rules
  */
 export function downloadClientExcelTemplate() {
-  const wb = XLSX.utils.book_new();
-
-  // Sheet 1: Template
-  const headers = [
-    'Company Name *',
-    'Contact Person *',
-    'Email Address *',
-    'Phone Number *',
-    'Facility Address',
-    'Monthly Billing (INR) *',
-    'Services Provided',
-    'Contract Start Date',
-    'Contract End Date',
-    'Account Status'
-  ];
-
-  const sampleData = [
-    [
-      'Infosys Campus Electronic City',
-      'Rajesh Kumar',
-      'operations@infosys-ecity.com',
-      '+91 98860 12345',
-      'Electronic City Phase 1, Bangalore - 560100',
-      450000,
-      'Security Services; Housekeeping',
-      '2026-01-01',
-      '2027-12-31',
-      'Active'
-    ],
-    [
-      'Wipro Sarjapur Facility',
-      'Priya Sharma',
-      'admin@wipro-campus.com',
-      '+91 99001 54321',
-      'Doddakannelli, Sarjapur Road, Bangalore - 560035',
-      320000,
-      'Security Services; Electro-Mechanical',
-      '2026-02-15',
-      '2027-02-14',
-      'Active'
-    ],
-    [
-      'Prestige Tech Cloud',
-      'Anil Deshmukh',
-      'facility@prestigegroup.com',
-      '+91 98450 98765',
-      'Hebbal Outer Ring Road, Bangalore - 560045',
-      280000,
-      'Housekeeping; Horticulture',
-      '2026-03-01',
-      '2027-02-28',
-      'Active'
-    ]
-  ];
-
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleData]);
-  ws['!cols'] = [
-    { wch: 34 }, { wch: 22 }, { wch: 32 }, { wch: 20 },
-    { wch: 45 }, { wch: 24 }, { wch: 36 }, { wch: 20 },
-    { wch: 20 }, { wch: 16 }
-  ];
-  XLSX.utils.book_append_sheet(wb, ws, 'Client Upload Template');
-
-  // Sheet 2: Guidelines
-  const guideHeaders = ['Field Name', 'Mandatory / Optional', 'Allowed Values / Constraints', 'Description & Guidance'];
-  const guideRows = [
-    ['Company Name *', 'Mandatory', 'Any valid company / entity name (2-255 chars)', 'Official legal name of client organization.'],
-    ['Contact Person *', 'Mandatory', 'Full name of corporate contact', 'Designated facility manager or corporate representative.'],
-    ['Email Address *', 'Mandatory', 'Valid email format (user@domain.com)', 'Official communication & automated GST invoice recipient.'],
-    ['Phone Number *', 'Mandatory', 'Valid 10-digit or international format with +91', 'Primary emergency and operational contact phone.'],
-    ['Facility Address', 'Optional', 'Street, Area, City, State, PIN', 'Physical premises or corporate headquarters location.'],
-    ['Monthly Billing (INR) *', 'Mandatory', 'Numeric value > 0 (e.g. 250000)', 'Contractual monthly service fee in Indian Rupees.'],
-    ['Services Provided', 'Optional', 'Separated by semicolon (;)', 'e.g. Security Services; Housekeeping; Electro-Mechanical'],
-    ['Contract Start Date', 'Optional', 'YYYY-MM-DD (e.g. 2026-01-01)', 'Commencement date of facility agreement (defaults to today).'],
-    ['Contract End Date', 'Optional', 'YYYY-MM-DD (e.g. 2027-01-01)', 'Contract expiration / renewal date (defaults to 1 year).'],
-    ['Account Status', 'Optional', 'Active | Pending | Expired | Terminated', 'Current operational status of client account (default: Active).']
-  ];
-  const wsGuide = XLSX.utils.aoa_to_sheet([guideHeaders, ...guideRows]);
-  wsGuide['!cols'] = [{ wch: 26 }, { wch: 24 }, { wch: 42 }, { wch: 55 }];
-  XLSX.utils.book_append_sheet(wb, wsGuide, 'Guidelines & Validation Rules');
-
-  XLSX.writeFile(wb, 'SilverStar_Client_Bulk_Template.xlsx');
+  if (CLIENT_TEMPLATE_XLSX_B64) {
+    downloadBase64Xlsx(CLIENT_TEMPLATE_XLSX_B64, 'Client_Bulk_Upload_Template.xlsx');
+  }
 }
 
 /**
@@ -935,122 +883,26 @@ export function downloadEmployeeTemplate() {
 }
 
 /**
- * Download Employee Bulk Upload Excel (.xlsx) Template with multi-sheet master data reference
+ * Download Employee Bulk Upload Excel (.xlsx) Template with corporate branding & master data reference
  */
 export function downloadEmployeeExcelTemplate() {
-  const wb = XLSX.utils.book_new();
+  if (EMPLOYEE_TEMPLATE_XLSX_B64) {
+    downloadBase64Xlsx(EMPLOYEE_TEMPLATE_XLSX_B64, 'Employee_Bulk_Upload_Template.xlsx');
+  }
+}
 
-  // Sheet 1: Template
-  const headers = [
-    'Employee Code',
-    'Full Name *',
-    'Phone Number *',
-    'Official Email',
-    'Department *',
-    'Designation *',
-    'Employment Type',
-    'Gender',
-    'Date of Birth',
-    'Blood Group',
-    'Residential Address',
-    'Joining Date',
-    'Bank Name',
-    'Account Number',
-    'IFSC Code',
-    'PF UAN Number',
-    'Employment Status'
-  ];
-
-  const sampleData = [
-    [
-      'SS-10020',
-      'Suresh Gowda',
-      '+91 98765 11001',
-      'suresh.gowda@silverstarindia.net',
-      'Security Services',
-      'Security Guard',
-      'Permanent',
-      'Male',
-      '1992-05-14',
-      'O+',
-      '#42, 2nd Main, BTM 2nd Stage, Bangalore - 560076',
-      '2025-06-01',
-      'State Bank of India',
-      '30291827364',
-      'SBIN0004051',
-      '100928374615',
-      'Active'
-    ],
-    [
-      'SS-10021',
-      'Manjula R',
-      '+91 98765 11002',
-      'manjula.r@silverstarindia.net',
-      'Housekeeping',
-      'Housekeeping Attendant',
-      'Permanent',
-      'Female',
-      '1995-08-22',
-      'B+',
-      '#15, 4th Cross, Bommanahalli, Bangalore - 560068',
-      '2025-07-15',
-      'HDFC Bank',
-      '501004928371',
-      'HDFC0000128',
-      '100928374616',
-      'Active'
-    ],
-    [
-      'SS-10022',
-      'Karthik Nair',
-      '+91 98765 11003',
-      'karthik.nair@silverstarindia.net',
-      'Electro-Mechanical',
-      'Electrical Technician',
-      'Permanent',
-      'Male',
-      '1990-11-03',
-      'AB+',
-      '#88, 1st Cross, Koramangala 4th Block, Bangalore - 560034',
-      '2025-08-01',
-      'ICICI Bank',
-      '000201584920',
-      'ICIC0000002',
-      '100928374617',
-      'Active'
-    ]
-  ];
-
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleData]);
-  ws['!cols'] = [
-    { wch: 18 }, { wch: 24 }, { wch: 20 }, { wch: 34 },
-    { wch: 24 }, { wch: 26 }, { wch: 18 }, { wch: 12 },
-    { wch: 16 }, { wch: 14 }, { wch: 45 }, { wch: 16 },
-    { wch: 24 }, { wch: 22 }, { wch: 16 }, { wch: 18 },
-    { wch: 18 }
-  ];
-  XLSX.utils.book_append_sheet(wb, ws, 'Employee Upload Template');
-
-  // Sheet 2: Master Data Reference
-  const guideHeaders = ['Department Code', 'Department Name', 'Approved Designations'];
-  const guideRows = [
-    ['DEP001', 'Housekeeping', 'Housekeeping Attendant, Housekeeping Supervisor, Floor Specialist'],
-    ['DEP002', 'Security Services', 'Security Guard, Security Supervisor, Armed Guard, Patrol Officer'],
-    ['DEP003', 'Electro-Mechanical', 'HVAC Technician, Electrical Technician, Plumber, BMS Operator'],
-    ['DEP004', 'Horticulture', 'Gardener / Horticulturist, Landscaping Supervisor'],
-    ['DEP005', 'Administration', 'Admin Executive, Facility Coordinator, Store Incharge'],
-    ['DEP006', 'Guest House Management', 'Guest House Caretaker, Front Desk Assistant, Chef']
-  ];
-
-  const wsGuide = XLSX.utils.aoa_to_sheet([guideHeaders, ...guideRows]);
-  wsGuide['!cols'] = [{ wch: 20 }, { wch: 26 }, { wch: 65 }];
-  XLSX.utils.book_append_sheet(wb, wsGuide, 'Departments & Roles Guide');
-
-  XLSX.writeFile(wb, 'SilverStar_Employee_Bulk_Template.xlsx');
+/**
+ * Download Staff Deployment Excel (.xlsx) Template with corporate branding
+ */
+export function downloadDeploymentExcelTemplate() {
+  if (DEPLOYMENT_TEMPLATE_XLSX_B64) {
+    downloadBase64Xlsx(DEPLOYMENT_TEMPLATE_XLSX_B64, 'SilverStar_Staff_Deployment_Template.xlsx');
+  }
 }
 
 /**
  * Universal Spreadsheet parser supporting both .xlsx and .csv files
+ * Automatically detects the header row even when corporate title banners or notes exist
  */
 export async function parseSpreadsheetFile(file: File): Promise<{ headers: string[]; rows: Record<string, any>[] }> {
   const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type === 'text/csv';
@@ -1063,7 +915,30 @@ export async function parseSpreadsheetFile(file: File): Promise<{ headers: strin
   const wb = XLSX.read(buffer, { type: 'array' });
   const firstSheetName = wb.SheetNames[0];
   const ws = wb.Sheets[firstSheetName];
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: '' });
+
+  // Inspect raw rows as 2D array to locate the true column header row
+  const rawAoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '' });
+  let headerRowIndex = 0;
+  for (let i = 0; i < Math.min(rawAoa.length, 12); i++) {
+    const row = rawAoa[i] || [];
+    const filledCount = row.filter((c: any) => String(c).trim().length > 0).length;
+    const rowStr = row.map((c: any) => String(c).toLowerCase().trim()).join(' ');
+    if (
+      filledCount >= 3 &&
+      (rowStr.includes('full name') ||
+       rowStr.includes('company') ||
+       rowStr.includes('employee code') ||
+       rowStr.includes('phone') ||
+       rowStr.includes('contact person') ||
+       rowStr.includes('billing') ||
+       rowStr.includes('designation'))
+    ) {
+      headerRowIndex = i;
+      break;
+    }
+  }
+
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { range: headerRowIndex, defval: '' });
   const headers = rawRows.length > 0 ? Object.keys(rawRows[0]) : [];
   return { headers, rows: rawRows };
 }
@@ -1133,10 +1008,31 @@ export function parseCsvText(text: string): { headers: string[]; rows: Record<st
 
   if (lines.length === 0) return { headers: [], rows: [] };
 
-  const headers = lines[0].map(h => h.trim());
+  // Detect header line in case of top banner
+  let headerLineIndex = 0;
+  for (let i = 0; i < Math.min(lines.length, 8); i++) {
+    const row = lines[i] || [];
+    const filledCount = row.filter(c => c.trim().length > 0).length;
+    const rowStr = row.map(c => c.toLowerCase().trim()).join(' ');
+    if (
+      filledCount >= 3 &&
+      (rowStr.includes('company') ||
+       rowStr.includes('full name') ||
+       rowStr.includes('employee code') ||
+       rowStr.includes('phone') ||
+       rowStr.includes('contact') ||
+       rowStr.includes('billing') ||
+       rowStr.includes('designation'))
+    ) {
+      headerLineIndex = i;
+      break;
+    }
+  }
+
+  const headers = lines[headerLineIndex].map(h => h.trim());
   const dataRows: Record<string, string>[] = [];
 
-  for (let i = 1; i < lines.length; i++) {
+  for (let i = headerLineIndex + 1; i < lines.length; i++) {
     const rowObj: Record<string, string> = {};
     const cols = lines[i];
     headers.forEach((hdr, idx) => {

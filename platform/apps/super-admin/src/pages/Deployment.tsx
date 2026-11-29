@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { SITES, CLIENTS, DEPARTMENTS, DESIGNATIONS, SHIFTS, api } from '@mock/mockData'
+import { SITES, CLIENTS, DEPARTMENTS, DESIGNATIONS, SHIFTS, api, downloadDeploymentExcelTemplate } from '@mock/mockData'
 import {
   UserCheck, UserX, UserPlus, Building2, MapPin, ArrowRight,
   CheckCircle2, X, AlertCircle, Phone, Search, Users, FileSpreadsheet,
@@ -92,58 +92,7 @@ export default function Deployment() {
 
   // Download Sample Excel Template
   const handleDownloadSampleExcel = () => {
-    const sampleData = [
-      {
-        'Employee Code': 'SS-10021',
-        'Full Name': 'Mahesh Patil',
-        'Designation': 'Security Guard',
-        'Department': 'Security',
-        'Phone': '+91 98451 22334',
-        'Shift': 'Day Shift (06:00 - 14:00)',
-        'Status': 'Active'
-      },
-      {
-        'Employee Code': 'SS-10022',
-        'Full Name': 'Sunita Bai',
-        'Designation': 'Housekeeper',
-        'Department': 'Housekeeping',
-        'Phone': '+91 98451 55667',
-        'Shift': 'Morning Shift (07:00 - 15:00)',
-        'Status': 'Active'
-      },
-      {
-        'Employee Code': 'SS-10023',
-        'Full Name': 'Venkatesh Rao',
-        'Designation': 'Head Guard',
-        'Department': 'Security',
-        'Phone': '+91 98451 88990',
-        'Shift': 'Day Shift (06:00 - 14:00)',
-        'Status': 'Active'
-      },
-      {
-        'Employee Code': 'SS-10024',
-        'Full Name': 'Kavitha Devi',
-        'Designation': 'Housekeeper',
-        'Department': 'Housekeeping',
-        'Phone': '+91 98451 99112',
-        'Shift': 'Morning Shift (07:00 - 15:00)',
-        'Status': 'Active'
-      },
-      {
-        'Employee Code': 'SS-10025',
-        'Full Name': 'Basavaraj H',
-        'Designation': 'Security Guard',
-        'Department': 'Security',
-        'Phone': '+91 98451 33445',
-        'Shift': 'Night Shift (22:00 - 06:00)',
-        'Status': 'Active'
-      }
-    ]
-
-    const ws = XLSX.utils.json_to_sheet(sampleData)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Staff_Roster')
-    XLSX.writeFile(wb, 'SilverStar_Staff_Deployment_Template.xlsx')
+    downloadDeploymentExcelTemplate()
     setToastMessage('✓ Downloaded sample Excel template (SilverStar_Staff_Deployment_Template.xlsx)')
     setTimeout(() => setToastMessage(null), 4000)
   }
@@ -161,7 +110,20 @@ export default function Deployment() {
         const wb = XLSX.read(bstr, { type: 'binary' })
         const wsname = wb.SheetNames[0]
         const ws = wb.Sheets[wsname]
-        const rawJson: any[] = XLSX.utils.sheet_to_json(ws)
+        
+        // Find header row in first 10 rows to support styled templates with banners
+        const rawAoa: any[] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
+        let headerRowIndex = 0
+        for (let i = 0; i < Math.min(rawAoa.length, 10); i++) {
+          const row = rawAoa[i] || []
+          const filledCount = row.filter((c: any) => String(c).trim().length > 0).length
+          const rowStr = row.map((c: any) => String(c).toLowerCase().trim()).join(' ')
+          if (filledCount >= 3 && (rowStr.includes('employee code') || rowStr.includes('full name') || rowStr.includes('shift') || rowStr.includes('designation'))) {
+            headerRowIndex = i
+            break
+          }
+        }
+        const rawJson: any[] = XLSX.utils.sheet_to_json(ws, { range: headerRowIndex, defval: '' })
 
         if (!rawJson || rawJson.length === 0) {
           alert('Uploaded Excel sheet is empty. Please verify data.')
@@ -173,8 +135,8 @@ export default function Deployment() {
           name: String(row['Full Name'] || row['Name'] || row['Staff Name'] || `Staff Guard ${idx + 1}`).trim(),
           designation: String(row['Designation'] || row['Role'] || 'Security Guard').trim(),
           department: String(row['Department'] || (String(row['Designation']).toLowerCase().includes('house') ? 'Housekeeping' : 'Security')).trim(),
-          phone: String(row['Phone'] || row['Mobile'] || row['Phone Number'] || '+91 98765 00000').trim(),
-          shift: String(row['Shift'] || 'Day Shift').trim(),
+          phone: String(row['Phone'] || row['Mobile'] || row['Phone Number'] || '+91 98451 00000').trim(),
+          shift: String(row['Shift'] || 'Day Shift (06:00 - 14:00)').trim(),
           status: String(row['Status'] || 'Active').trim()
         }))
 
