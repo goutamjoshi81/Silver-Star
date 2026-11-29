@@ -229,7 +229,7 @@ export const api = {
     ),
 
   // Attendance & GPS
-  getAttendance: (params?: { date?: string; startDate?: string; endDate?: string; employeeId?: string; siteId?: string; clientId?: string }) => {
+  getAttendance: (params?: { date?: string; startDate?: string; endDate?: string; employeeId?: string; siteId?: string; clientId?: string; search?: string; sortBy?: string; order?: string; includeDeployed?: string }) => {
     const q = new URLSearchParams(params as any).toString();
     return request<any[]>(`/attendance${q ? `?${q}` : ''}`);
   },

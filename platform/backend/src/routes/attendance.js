@@ -20,27 +20,31 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-// GET attendance with date filters
+// GET attendance with date, client, search, and sorting filters
 router.get('/', async (req, res) => {
   try {
-    const { date, startDate, endDate, employeeId, siteId, clientId } = req.query;
+    const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed } = req.query;
     let sql = `
       SELECT a.*, 
              e.name as employee_name, e.employee_code, e.photo as employee_photo,
              d.name as department_name, des.name as designation_name,
-             s.name as site_name, s.latitude as site_lat, s.longitude as site_lng, s.geofence_radius,
-             c.id as client_id, c.name as client_name
+             COALESCE(s.name, 'Main Facility / Campus') as site_name, s.latitude as site_lat, s.longitude as site_lng, s.geofence_radius,
+             COALESCE(a.client_id, s.client_id, e.deployed_client_id) as resolved_client_id,
+             COALESCE(c.name, (SELECT name FROM clients WHERE id = COALESCE(a.client_id, s.client_id, e.deployed_client_id)), 'Corporate Client') as client_name,
+             dep.deployed_by
       FROM attendance a
       JOIN employees e ON a.employee_id = e.id
       LEFT JOIN departments d ON e.department_id = d.id
       LEFT JOIN designations des ON e.designation_id = des.id
-      LEFT JOIN sites s ON a.site_id = s.id
-      LEFT JOIN clients c ON s.client_id = c.id
+      LEFT JOIN sites s ON (a.site_id = s.id OR (a.site_id IS NULL AND e.deployed_site_id = s.id))
+      LEFT JOIN clients c ON c.id = COALESCE(a.client_id, s.client_id, e.deployed_client_id)
+      LEFT JOIN deployments dep ON (dep.employee_id = e.id AND dep.status = 'Active')
       WHERE 1=1
     `;
     const params = [];
 
-    if (date) {
+    // Date filtering (supports 'all' for full history)
+    if (date && date !== 'all' && date !== 'ALL') {
       params.push(date);
       sql += ` AND a.date = $${params.length}`;
     } else if (startDate && endDate) {
@@ -55,41 +59,138 @@ router.get('/', async (req, res) => {
       sql += ` AND (a.employee_id = $${params.length} OR e.employee_code ILIKE $${params.length})`;
     }
 
-    if (siteId) {
+    if (siteId && siteId !== 'all') {
       params.push(siteId);
       sql += ` AND a.site_id = $${params.length}`;
     }
 
-    if (clientId) {
+    if (clientId && clientId !== 'all') {
       params.push(clientId);
-      sql += ` AND (s.client_id = $${params.length} OR e.deployed_client_id = $${params.length})`;
+      sql += ` AND (a.client_id = $${params.length} OR s.client_id = $${params.length} OR e.deployed_client_id = $${params.length} OR c.name ILIKE $${params.length})`;
     }
 
-    sql += ' ORDER BY a.date DESC, a.created_at DESC';
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      sql += ` AND (e.name ILIKE $${params.length} OR e.employee_code ILIKE $${params.length} OR c.name ILIKE $${params.length} OR s.name ILIKE $${params.length})`;
+    }
+
+    // Dynamic sorting (e.g. by client name, employee name, punch in time)
+    const sortDir = order?.toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+    if (sortBy === 'client' || sortBy === 'client_name' || sortBy === 'client_asc') {
+      sql += ` ORDER BY client_name ASC NULLS LAST, e.name ASC`;
+    } else if (sortBy === 'client_desc') {
+      sql += ` ORDER BY client_name DESC NULLS LAST, e.name ASC`;
+    } else if (sortBy === 'employee' || sortBy === 'employee_name' || sortBy === 'name_asc') {
+      sql += ` ORDER BY e.name ${sortDir}, a.punch_in DESC NULLS LAST`;
+    } else if (sortBy === 'date') {
+      sql += ` ORDER BY a.date ${sortDir}, a.punch_in DESC NULLS LAST`;
+    } else if (sortBy === 'punchIn' || sortBy === 'time_desc') {
+      sql += ` ORDER BY a.punch_in DESC NULLS LAST`;
+    } else {
+      sql += ' ORDER BY a.date DESC, a.created_at DESC';
+    }
 
     const { rows } = await query(sql, params);
-    res.json(rows.map(r => ({
-      id: r.id,
-      employeeId: r.employee_id,
-      employeeName: r.employee_name,
-      employeeCode: r.employee_code,
-      employeePhoto: r.employee_photo,
-      departmentName: r.department_name,
-      designationName: r.designation_name,
-      siteId: r.site_id,
-      siteName: r.site_name,
-      clientName: r.client_name,
-      date: toDateStr(r.date),
-      punchIn: r.punch_in ? r.punch_in.slice(0, 5) : null,
-      punchOut: r.punch_out ? r.punch_out.slice(0, 5) : null,
-      status: r.status,
-      gpsVerified: r.gps_verified,
-      punchType: r.punch_type,
-      geofenceStatus: r.geofence_status,
-      punchInLatitude: r.punch_in_latitude,
-      punchInLongitude: r.punch_in_longitude,
-      selfieUrl: r.selfie_url,
-    })));
+    
+    // Map rows to clean client objects
+    let attendanceList = rows.map(r => {
+      const isExcelUpload = (r.punch_type === 'Excel Upload' || r.deployed_by === 'Ops Excel Import');
+      return {
+        id: r.id,
+        employeeId: r.employee_id,
+        employeeName: r.employee_name,
+        employeeCode: r.employee_code,
+        employeePhoto: r.employee_photo,
+        departmentName: r.department_name,
+        designationName: r.designation_name,
+        siteId: r.site_id,
+        siteName: r.site_name,
+        clientId: r.resolved_client_id,
+        clientName: r.client_name,
+        date: toDateStr(r.date),
+        punchIn: r.punch_in ? r.punch_in.slice(0, 5) : null,
+        punchOut: r.punch_out ? r.punch_out.slice(0, 5) : null,
+        status: r.status,
+        gpsVerified: r.gps_verified,
+        punchType: isExcelUpload ? 'Excel Upload' : (r.punch_type || 'Mobile App'),
+        geofenceStatus: r.geofence_status || (isExcelUpload ? 'VERIFIED' : 'INSIDE'),
+        punchInLatitude: r.punch_in_latitude,
+        punchInLongitude: r.punch_in_longitude,
+        selfieUrl: r.selfie_url,
+      };
+    });
+
+    // If a specific date is requested (e.g. today) and includeDeployed is not disabled:
+    // include active deployed staff who have not yet punched as 'Absent'
+    if (date && date !== 'all' && date !== 'ALL' && includeDeployed !== 'false') {
+      const attendedEmpIds = new Set(attendanceList.map(a => a.employeeId));
+      let depSql = `
+        SELECT dep.id as deployment_id, dep.site_id, dep.client_id, dep.employee_id, dep.deployed_by,
+               e.name as employee_name, e.employee_code, e.photo as employee_photo,
+               d.name as department_name, des.name as designation_name,
+               COALESCE(s.name, 'Main Facility / Campus') as site_name,
+               COALESCE(c.name, 'Corporate Client') as client_name
+        FROM deployments dep
+        JOIN employees e ON dep.employee_id = e.id
+        LEFT JOIN departments d ON e.department_id = d.id
+        LEFT JOIN designations des ON e.designation_id = des.id
+        LEFT JOIN sites s ON dep.site_id = s.id
+        LEFT JOIN clients c ON dep.client_id = c.id
+        WHERE dep.status = 'Active'
+      `;
+      const depParams = [];
+      if (clientId && clientId !== 'all') {
+        depParams.push(clientId);
+        depSql += ` AND (dep.client_id = $${depParams.length} OR c.name ILIKE $${depParams.length})`;
+      }
+      if (siteId && siteId !== 'all') {
+        depParams.push(siteId);
+        depSql += ` AND dep.site_id = $${depParams.length}`;
+      }
+      if (search && search.trim()) {
+        depParams.push(`%${search.trim()}%`);
+        depSql += ` AND (e.name ILIKE $${depParams.length} OR e.employee_code ILIKE $${depParams.length} OR c.name ILIKE $${depParams.length} OR s.name ILIKE $${depParams.length})`;
+      }
+
+      const depResult = await query(depSql, depParams);
+      for (const dep of depResult.rows) {
+        if (!attendedEmpIds.has(dep.employee_id)) {
+          const isExcel = dep.deployed_by === 'Ops Excel Import';
+          attendanceList.push({
+            id: `ABS_${dep.employee_id}_${date}`,
+            employeeId: dep.employee_id,
+            employeeName: dep.employee_name,
+            employeeCode: dep.employee_code,
+            employeePhoto: dep.employee_photo,
+            departmentName: dep.department_name,
+            designationName: dep.designation_name,
+            siteId: dep.site_id,
+            siteName: dep.site_name,
+            clientId: dep.client_id,
+            clientName: dep.client_name,
+            date: date,
+            punchIn: null,
+            punchOut: null,
+            status: 'Absent',
+            gpsVerified: false,
+            punchType: isExcel ? 'Excel Upload' : 'Scheduled Roster',
+            geofenceStatus: 'NOT PUNCHED',
+            punchInLatitude: null,
+            punchInLongitude: null,
+            selfieUrl: null,
+          });
+        }
+      }
+
+      // Re-sort if sorted by client
+      if (sortBy === 'client' || sortBy === 'client_name' || sortBy === 'client_asc') {
+        attendanceList.sort((a, b) => (a.clientName || '').localeCompare(b.clientName || '') || (a.employeeName || '').localeCompare(b.employeeName || ''));
+      } else if (sortBy === 'client_desc') {
+        attendanceList.sort((a, b) => (b.clientName || '').localeCompare(a.clientName || '') || (a.employeeName || '').localeCompare(b.employeeName || ''));
+      }
+    }
+
+    res.json(attendanceList);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

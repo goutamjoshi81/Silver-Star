@@ -14,14 +14,17 @@ export async function runFieldOpsMigrations() {
   `);
   console.log(' - Sites table enhanced with Temporary & Emergency Geofence columns.');
 
-  // 2. Enhance attendance table for Field Officer roll-call & muster audits
+  // 2. Enhance attendance table for Field Officer roll-call & muster audits & client mapping
   await query(`
     ALTER TABLE attendance 
+    ADD COLUMN IF NOT EXISTS client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS marked_by_officer_id VARCHAR(50),
     ADD COLUMN IF NOT EXISTS audit_id VARCHAR(50),
     ADD COLUMN IF NOT EXISTS muster_photo_url TEXT;
+
+    ALTER TABLE attendance ALTER COLUMN punch_type TYPE VARCHAR(50);
   `);
-  console.log(' - Attendance table enhanced with Field Officer audit tracking.');
+  console.log(' - Attendance table enhanced with client mapping and Field Officer audit tracking.');
 
   // 3. Create patrol_logs table for Night Patrolling with Photo Evidence
   await query(`

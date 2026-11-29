@@ -213,6 +213,15 @@ router.post('/bulk-excel', async (req, res) => {
         ON CONFLICT (id) DO UPDATE SET status = 'Active', updated_at = CURRENT_TIMESTAMP
       `, [depId, siteId, clientId, employeeId]);
 
+      // Automatically record attendance for today's deployed staff roster
+      const attId = `ATT_EXC_${employeeId.replace(/[^a-zA-Z0-9]/g, '')}_${Date.now().toString().slice(-4)}_${i}`.slice(0, 50);
+      await query(`
+        INSERT INTO attendance (id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type)
+        VALUES ($1, $2, $3, $4, CURRENT_DATE, CURRENT_TIME, 'Present', true, 'Excel Upload')
+        ON CONFLICT (employee_id, date) DO UPDATE 
+        SET site_id = EXCLUDED.site_id, client_id = EXCLUDED.client_id, status = 'Present', gps_verified = true, punch_type = 'Excel Upload'
+      `, [attId, employeeId, siteId, clientId]);
+
       processedCount++;
       insertedStaff.push({
         id: employeeId,

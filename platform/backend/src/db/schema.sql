@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS attendance (
     id VARCHAR(50) PRIMARY KEY,
     employee_id VARCHAR(50) NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
     site_id VARCHAR(50) REFERENCES sites(id) ON DELETE SET NULL,
+    client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL,
     date DATE NOT NULL DEFAULT CURRENT_DATE,
     punch_in TIME,
     punch_out TIME,
@@ -174,6 +175,14 @@ CREATE TABLE IF NOT EXISTS attendance (
     gps_verified BOOLEAN DEFAULT FALSE,
     punch_in_latitude DOUBLE PRECISION,
     punch_in_longitude DOUBLE PRECISION,
+    punch_type VARCHAR(50) DEFAULT 'Mobile App',
+    accuracy DOUBLE PRECISION,
+    geofence_status VARCHAR(50) DEFAULT 'INSIDE',
+    selfie_url TEXT,
+    device_info TEXT,
+    marked_by_officer_id VARCHAR(50),
+    audit_id VARCHAR(50),
+    muster_photo_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_emp_date UNIQUE (employee_id, date)
 );
