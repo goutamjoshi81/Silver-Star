@@ -270,6 +270,44 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 18. Patrol Logs (Night Patrolling photo logs)
+CREATE TABLE IF NOT EXISTS patrol_logs (
+    id VARCHAR(50) PRIMARY KEY,
+    officer_id VARCHAR(50) NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    site_id VARCHAR(50) REFERENCES sites(id) ON DELETE SET NULL,
+    checkpoint_name VARCHAR(255) NOT NULL,
+    patrol_shift VARCHAR(100) DEFAULT 'Night Patrol',
+    status VARCHAR(100) DEFAULT 'All Normal & Secure',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    is_geofence_verified BOOLEAN DEFAULT FALSE,
+    distance_meters INTEGER,
+    photo_url TEXT NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 19. Patrol Assignments (Night Patrolling dispatch by Ops)
+CREATE TABLE IF NOT EXISTS patrol_assignments (
+    id VARCHAR(50) PRIMARY KEY,
+    officer_id VARCHAR(50) NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL,
+    site_id VARCHAR(50) REFERENCES sites(id) ON DELETE SET NULL,
+    location_type VARCHAR(20) DEFAULT 'client' CHECK (location_type IN ('client', 'custom')),
+    location_name VARCHAR(255) NOT NULL,
+    address TEXT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    geofence_radius INTEGER DEFAULT 150,
+    checkpoint_name VARCHAR(255) NOT NULL,
+    shift VARCHAR(100) DEFAULT 'Night Shift (22:00 - 06:00)',
+    assigned_date DATE DEFAULT CURRENT_DATE,
+    instructions TEXT,
+    status VARCHAR(50) DEFAULT 'Pending' CHECK (status IN ('Pending', 'In Progress', 'Completed', 'Cancelled')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_employees_dept ON employees(department_id);
 CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(status);

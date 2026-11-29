@@ -66,9 +66,21 @@ export default function NightPatrolling() {
       ])
       if (logs && Array.isArray(logs) && logs.length > 0) setPatrolLogs(logs)
       if (asgs && Array.isArray(asgs)) setPatrolAssignments(asgs)
-      if (sts && sts.length > 0) setSitesList(sts)
-      if (cls && cls.length > 0) setClientsList(cls)
-      if (emps && emps.length > 0) setEmployeesList(emps)
+      if (sts && Array.isArray(sts) && sts.length > 0) setSitesList(sts)
+      if (cls && Array.isArray(cls) && cls.length > 0) {
+        setClientsList(cls)
+        setAssignmentForm(prev => ({
+          ...prev,
+          clientId: prev.clientId && cls.some(c => c.id === prev.clientId) ? prev.clientId : cls[0].id,
+        }))
+      }
+      if (emps && Array.isArray(emps) && emps.length > 0) {
+        setEmployeesList(emps)
+        setAssignmentForm(prev => ({
+          ...prev,
+          officerId: prev.officerId && emps.some(e => e.id === prev.officerId) ? prev.officerId : emps[0].id,
+        }))
+      }
     } catch (err) {
       console.warn('Could not fetch patrol data from server:', err)
     } finally {
@@ -130,20 +142,26 @@ export default function NightPatrolling() {
     const selectedSite = sitesList.find(s => s.id === assignmentForm.siteId)
     const selectedClient = clientsList.find(c => c.id === assignmentForm.clientId)
 
-    const locationName = isClient ? (selectedSite?.name || 'Client Campus') : assignmentForm.customLocationName.trim()
-    const address = isClient ? (selectedSite?.address || 'Client Address') : assignmentForm.customAddress.trim()
+    const locationName = isClient
+      ? (selectedSite?.name || (selectedClient ? `${selectedClient.name} - Main Campus` : 'Client Campus'))
+      : assignmentForm.customLocationName.trim()
+    const address = isClient
+      ? (selectedSite?.address || selectedClient?.address || 'Client Address')
+      : assignmentForm.customAddress.trim()
 
     if (!locationName) {
       alert('Please specify a location or client name.')
       return
     }
 
+    const assignedOfficerId = assignmentForm.officerId || fieldOfficers[0]?.id || employeesList[0]?.id || 'EMP001'
+
     setCreatingAssignment(true)
     try {
       const payload = {
-        officerId: assignmentForm.officerId,
+        officerId: assignedOfficerId,
         clientId: isClient ? assignmentForm.clientId : undefined,
-        siteId: isClient ? assignmentForm.siteId : undefined,
+        siteId: isClient ? (selectedSite ? assignmentForm.siteId : `SITE_${assignmentForm.clientId}`) : undefined,
         locationType: assignmentForm.locationType,
         locationName,
         address,
@@ -667,7 +685,7 @@ export default function NightPatrolling() {
                         setAssignmentForm(prev => ({
                           ...prev,
                           clientId: newCliId,
-                          siteId: matchingSite?.id || prev.siteId,
+                          siteId: matchingSite ? matchingSite.id : `SITE_${newCliId}`,
                         }))
                       }}
                     />
@@ -680,7 +698,15 @@ export default function NightPatrolling() {
                       sites={
                         sitesList.filter(s => s.clientId === assignmentForm.clientId).length > 0
                           ? sitesList.filter(s => s.clientId === assignmentForm.clientId)
-                          : sitesList
+                          : [
+                              {
+                                id: `SITE_${assignmentForm.clientId}`,
+                                name: `${clientsList.find(c => c.id === assignmentForm.clientId)?.name || 'Client'} - Main Facility / Campus`,
+                                address: clientsList.find(c => c.id === assignmentForm.clientId)?.address || 'Client Campus',
+                                clientId: assignmentForm.clientId,
+                                geofenceRadius: 150,
+                              }
+                            ]
                       }
                       value={assignmentForm.siteId}
                       onChange={siteId => setAssignmentForm(prev => ({ ...prev, siteId }))}
