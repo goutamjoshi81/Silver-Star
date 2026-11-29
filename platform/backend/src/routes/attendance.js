@@ -38,15 +38,26 @@ router.get('/', async (req, res) => {
       LEFT JOIN designations des ON e.designation_id = des.id
       LEFT JOIN sites s ON (a.site_id = s.id OR (a.site_id IS NULL AND e.deployed_site_id = s.id))
       LEFT JOIN clients c ON c.id = COALESCE(a.client_id, s.client_id, e.deployed_client_id)
-      LEFT JOIN deployments dep ON (dep.employee_id = e.id AND dep.status = 'Active')
+      LEFT JOIN LATERAL (
+        SELECT deployed_by 
+        FROM deployments 
+        WHERE employee_id = e.id AND status = 'Active'
+          AND (a.client_id IS NULL OR client_id = a.client_id)
+        ORDER BY created_at DESC 
+        LIMIT 1
+      ) dep ON true
       WHERE 1=1
     `;
     const params = [];
 
-    // Date filtering (supports 'all' for full history)
+    // Date filtering (supports 'all' for full history and 'today' for current date)
     if (date && date !== 'all' && date !== 'ALL') {
-      params.push(date);
-      sql += ` AND a.date = $${params.length}`;
+      if (date === 'today') {
+        sql += ` AND a.date = CURRENT_DATE`;
+      } else {
+        params.push(date);
+        sql += ` AND a.date = $${params.length}`;
+      }
     } else if (startDate && endDate) {
       params.push(startDate);
       sql += ` AND a.date >= $${params.length}`;
@@ -123,6 +134,7 @@ router.get('/', async (req, res) => {
     // If a specific date is requested (e.g. today) and includeDeployed is not disabled:
     // include active deployed staff who have not yet punched as 'Absent'
     if (date && date !== 'all' && date !== 'ALL' && includeDeployed !== 'false') {
+      const targetDateStr = date === 'today' ? new Date().toISOString().split('T')[0] : date;
       const attendedEmpIds = new Set(attendanceList.map(a => a.employeeId));
       let depSql = `
         SELECT dep.id as deployment_id, dep.site_id, dep.client_id, dep.employee_id, dep.deployed_by,
@@ -157,7 +169,7 @@ router.get('/', async (req, res) => {
         if (!attendedEmpIds.has(dep.employee_id)) {
           const isExcel = dep.deployed_by === 'Ops Excel Import';
           attendanceList.push({
-            id: `ABS_${dep.employee_id}_${date}`,
+            id: `ABS_${dep.employee_id}_${targetDateStr}`,
             employeeId: dep.employee_id,
             employeeName: dep.employee_name,
             employeeCode: dep.employee_code,
@@ -168,7 +180,7 @@ router.get('/', async (req, res) => {
             siteName: dep.site_name,
             clientId: dep.client_id,
             clientName: dep.client_name,
-            date: date,
+            date: targetDateStr,
             punchIn: null,
             punchOut: null,
             status: 'Absent',
