@@ -69,20 +69,6 @@ export default function Deployment() {
   const [photoSearchQuery, setPhotoSearchQuery] = useState<string>('')
   const [selectedFullPhoto, setSelectedFullPhoto] = useState<string | null>(null)
 
-  // 5. Upload New Photo Evidence Modal (Operations & Field Support)
-  const [uploadPhotoModal, setUploadPhotoModal] = useState<{
-    open: boolean
-    siteId: string
-    siteName: string
-    clientId: string
-    clientName: string
-  }>({ open: false, siteId: '', siteName: '', clientId: '', clientName: '' })
-  const [newPhotoUrl, setNewPhotoUrl] = useState<string>('')
-  const [newPhotoNotes, setNewPhotoNotes] = useState<string>('')
-  const [newPhotoShift, setNewPhotoShift] = useState<string>('Day Shift (06:00 - 14:00)')
-  const [submittingPhoto, setSubmittingPhoto] = useState(false)
-  const photoInputRef = useRef<HTMLInputElement>(null)
-
   const loadData = async () => {
     setLoading(true)
     try {
@@ -163,73 +149,6 @@ export default function Deployment() {
     }).then(res => {
       if (Array.isArray(res)) setPhotoEvidenceList(res)
     }).catch(err => console.error('Error fetching photo evidence:', err))
-  }
-
-  // Open Upload Photo Modal
-  const handleOpenUploadPhotoModal = (clientId: string, clientName: string, siteId: string, siteName: string) => {
-    setUploadPhotoModal({
-      open: true,
-      clientId,
-      clientName,
-      siteId,
-      siteName,
-    })
-    setNewPhotoUrl('')
-    setNewPhotoNotes('')
-    setNewPhotoShift('Day Shift (06:00 - 14:00)')
-  }
-
-  // Handle Photo File Upload
-  const handlePhotoFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setNewPhotoUrl(reader.result)
-      }
-    }
-    reader.readAsDataURL(file)
-  }
-
-  // Submit Photo Evidence from Super Admin Panel
-  const handleSubmitPhotoEvidence = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newPhotoUrl || !uploadPhotoModal.siteId) {
-      alert('Please select or upload a photo proof for this site deployment.')
-      return
-    }
-
-    setSubmittingPhoto(true)
-    try {
-      const siteObj = sitesList.find(s => s.id === uploadPhotoModal.siteId)
-      const siteEmps = employeesList.filter(e => e.deployedSiteId === uploadPhotoModal.siteId)
-      await api.uploadDeploymentPhotoEvidence({
-        siteId: uploadPhotoModal.siteId,
-        clientId: uploadPhotoModal.clientId,
-        officerId: siteObj?.supervisorId || fieldOfficers[0]?.id || 'EMP39266581',
-        photoUrl: newPhotoUrl,
-        shift: newPhotoShift,
-        notes: newPhotoNotes || 'Turnout verification and staff roll-call photo proof',
-        totalPresent: siteEmps.length || 1,
-        totalAbsent: 0,
-        totalSanctioned: siteObj?.sanctionedStrength || siteEmps.length || 1,
-      })
-
-      setToastMessage(`✓ Staff photo evidence uploaded for ${uploadPhotoModal.siteName}!`)
-      setUploadPhotoModal({ open: false, siteId: '', siteName: '', clientId: '', clientName: '' })
-      setNewPhotoUrl('')
-      setNewPhotoNotes('')
-
-      // Reload photo evidence
-      const updated = await api.getDeploymentPhotoEvidence()
-      if (Array.isArray(updated)) setPhotoEvidenceList(updated)
-    } catch (err: any) {
-      alert(`Error uploading photo evidence: ${err.message}`)
-    } finally {
-      setSubmittingPhoto(false)
-      setTimeout(() => setToastMessage(null), 5000)
-    }
   }
 
   // Download Sample Excel Template
@@ -466,8 +385,8 @@ export default function Deployment() {
             className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 border border-purple-200 hover:border-purple-400 text-purple-900 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
             title="View staff roll-call turnout photos uploaded by field officers"
           >
-            <Camera size={14} className="text-purple-600" />
-            <span>Staff Photo Evidence ({photoEvidenceList.length})</span>
+            <Eye size={14} className="text-purple-600" />
+            <span>View Field Officer Photos ({photoEvidenceList.length})</span>
           </button>
           <button
             onClick={handleDownloadSampleExcel}
@@ -619,8 +538,8 @@ export default function Deployment() {
                       className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs"
                       title="View staff muster photo evidence uploaded by field officers for this client"
                     >
-                      <Camera size={14} className="text-purple-600" />
-                      <span>Photo Proof {clientPhotoCounts[client.id] ? `(${clientPhotoCounts[client.id]})` : ''}</span>
+                      <Eye size={14} className="text-purple-600" />
+                      <span>View Field Officer Photos {clientPhotoCounts[client.id] ? `(${clientPhotoCounts[client.id]})` : ''}</span>
                     </button>
 
                     {/* UPLOAD STAFF EXCEL BUTTON */}
@@ -694,8 +613,8 @@ export default function Deployment() {
                               className="text-[11px] font-bold text-purple-800 hover:text-purple-900 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-lg flex items-center gap-1 hover:bg-purple-100 cursor-pointer shadow-2xs"
                               title="View photo proof uploaded by field officer for this site"
                             >
-                              <Camera size={12} className="text-purple-600" />
-                              <span>Photo Proof</span>
+                              <Eye size={12} className="text-purple-600" />
+                              <span>View Photos</span>
                               {photoEvidenceList.filter(p => p.siteId === site.id).length > 0 && (
                                 <span className="bg-purple-200 text-purple-900 px-1 rounded-full text-[10px]">
                                   {photoEvidenceList.filter(p => p.siteId === site.id).length}
@@ -1140,7 +1059,7 @@ export default function Deployment() {
             <div className="flex items-start justify-between border-b pb-3 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                  <Camera size={22} />
+                  <ShieldCheck size={22} className="text-purple-600" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1148,29 +1067,16 @@ export default function Deployment() {
                       Field Officer Staff Photo Evidence
                     </h3>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-                      Day Roll-Call & Turnout Verification
+                      View Turnout Verification Proofs
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Physical muster photos uploaded by inspecting field officers during on-site guard turnout audits
+                    Physical roll-call turnout photos captured on-site and submitted by Field Officers from their mobile app
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleOpenUploadPhotoModal(
-                    photoEvidenceModal.clientId || 'CLI798223',
-                    photoEvidenceModal.clientName || 'Client Site',
-                    photoEvidenceModal.siteId !== 'All' ? photoEvidenceModal.siteId || '' : (sitesList[0]?.id || ''),
-                    photoEvidenceModal.siteName !== 'All Sites' ? photoEvidenceModal.siteName || '' : (sitesList[0]?.name || '')
-                  )}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
-                >
-                  <Camera size={13} />
-                  <span>+ Upload Photo Proof</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setPhotoEvidenceModal({ open: false })}
@@ -1271,27 +1177,20 @@ export default function Deployment() {
 
                 if (filtered.length === 0) {
                   return (
-                    <div className="py-12 text-center text-gray-400 space-y-3 bg-gray-50/60 rounded-xl border border-gray-200">
-                      <Camera size={36} className="mx-auto text-gray-300" />
-                      <div>
-                        <p className="text-sm font-bold text-gray-700">No staff photo evidence found</p>
-                        <p className="text-xs text-gray-500 max-w-md mx-auto mt-0.5">
-                          Field officers upload turnout photos during daily roll-call audits from their Field Officer application. You can also upload a photo proof manually.
+                    <div className="py-12 text-center text-gray-400 space-y-3 bg-gray-50/60 rounded-xl border border-gray-200 p-6">
+                      <div className="w-14 h-14 rounded-2xl bg-purple-50 border border-purple-100 flex items-center justify-center mx-auto text-purple-600">
+                        <Camera size={28} />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-gray-800">No Field Officer Photos Uploaded Yet</p>
+                        <p className="text-xs text-gray-500 max-w-md mx-auto">
+                          Field Officers capture and submit live staff turnout photos during on-site inspections using their Field Officer Mobile App. Once submitted, verified photos will appear here automatically for review.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenUploadPhotoModal(
-                          photoEvidenceModal.clientId || 'CLI798223',
-                          photoEvidenceModal.clientName || 'Client Site',
-                          photoEvidenceModal.siteId !== 'All' ? photoEvidenceModal.siteId || '' : (sitesList[0]?.id || ''),
-                          photoEvidenceModal.siteName !== 'All Sites' ? photoEvidenceModal.siteName || '' : (sitesList[0]?.name || '')
-                        )}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                      >
-                        <Camera size={13} />
-                        <span>Upload Photo Proof for Site</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white text-purple-800 rounded-lg text-[11px] font-semibold border border-purple-200 shadow-2xs">
+                        <ShieldCheck size={13} className="text-purple-600" />
+                        <span>View-Only Portal • Uploads are captured on-site by Field Officers</span>
+                      </div>
                     </div>
                   )
                 }
@@ -1434,113 +1333,7 @@ export default function Deployment() {
         </div>
       )}
 
-      {/* 5. UPLOAD STAFF PHOTO EVIDENCE MODAL */}
-      {uploadPhotoModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSubmitPhotoEvidence}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95"
-          >
-            <div className="flex items-center justify-between border-b pb-3">
-              <div>
-                <h3 className="text-base font-bold text-purple-900">Upload Staff Photo Evidence</h3>
-                <p className="text-xs text-gray-500">Turnout verification photo for <strong className="text-gray-800">{uploadPhotoModal.siteName}</strong></p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setUploadPhotoModal({ open: false, siteId: '', siteName: '', clientId: '', clientName: '' })}
-                className="p-1 rounded-lg text-gray-400 hover:text-gray-700"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              {/* Photo Input Area */}
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">Select or Capture Staff Photo Proof *</label>
-                {newPhotoUrl ? (
-                  <div className="relative rounded-xl overflow-hidden border border-purple-200 bg-slate-900">
-                    <img src={newPhotoUrl} alt="Preview" className="w-full h-40 object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setNewPhotoUrl('')}
-                      className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black/80"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    onClick={() => photoInputRef.current?.click()}
-                    className="border-2 border-dashed border-purple-200 hover:border-purple-400 bg-purple-50/50 hover:bg-purple-50 rounded-xl p-5 text-center cursor-pointer transition-colors space-y-2"
-                  >
-                    <Camera size={28} className="mx-auto text-purple-600" />
-                    <div>
-                      <p className="font-bold text-purple-900">Click to upload staff photo</p>
-                      <p className="text-[10px] text-gray-500">Take a photo of deployed guards on duty at client site</p>
-                    </div>
-                  </div>
-                )}
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoFileSelect}
-                  className="hidden"
-                />
-              </div>
-
-              {/* Shift Schedule */}
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">Shift Schedule *</label>
-                <select
-                  value={newPhotoShift}
-                  onChange={e => setNewPhotoShift(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-medium"
-                >
-                  <option value="Day Shift (06:00 - 14:00)">Day Shift (06:00 - 14:00)</option>
-                  <option value="Morning Shift (07:00 - 15:00)">Morning Shift (07:00 - 15:00)</option>
-                  <option value="Evening Shift (14:00 - 22:00)">Evening Shift (14:00 - 22:00)</option>
-                  <option value="General Shift (09:00 - 18:00)">General Shift (09:00 - 18:00)</option>
-                </select>
-              </div>
-
-              {/* Inspection Notes */}
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">Field Inspection & Turnout Notes</label>
-                <textarea
-                  value={newPhotoNotes}
-                  onChange={e => setNewPhotoNotes(e.target.value)}
-                  rows={2}
-                  placeholder="e.g. Guard turnout verified at gate, proper uniform, valid ID badges..."
-                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-medium"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t">
-              <button
-                type="button"
-                onClick={() => setUploadPhotoModal({ open: false, siteId: '', siteName: '', clientId: '', clientName: '' })}
-                className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-semibold hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!newPhotoUrl || submittingPhoto}
-                className="px-4 py-2 bg-purple-700 text-white rounded-xl text-xs font-bold hover:bg-purple-800 disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {submittingPhoto ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                <span>{submittingPhoto ? 'Uploading Proof...' : 'Submit Photo Evidence'}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* 6. FULLSCREEN HIGH-RESOLUTION PHOTO LIGHTBOX */}
+      {/* 5. FULLSCREEN HIGH-RESOLUTION PHOTO LIGHTBOX */}
       {selectedFullPhoto && (
         <div
           onClick={() => setSelectedFullPhoto(null)}
