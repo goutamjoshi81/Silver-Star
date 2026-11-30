@@ -69,7 +69,6 @@ export async function runFieldOpsMigrations() {
     );
     ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL;
   `);
-  `);
   console.log(' - Site muster audits table created for frontline roll-call audits.');
 
   // 7. Create patrol_assignments table for Night Patrol assignments by Operations
