@@ -52,6 +52,7 @@ export async function runFieldOpsMigrations() {
       id VARCHAR(50) PRIMARY KEY,
       officer_id VARCHAR(50) NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
       site_id VARCHAR(50) NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL,
       date DATE NOT NULL DEFAULT CURRENT_DATE,
       shift VARCHAR(50) DEFAULT 'Day Shift',
       total_sanctioned INTEGER NOT NULL DEFAULT 0,
@@ -66,6 +67,8 @@ export async function runFieldOpsMigrations() {
       staff_records JSONB DEFAULT '[]'::jsonb,
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+    ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL;
+  `);
   `);
   console.log(' - Site muster audits table created for frontline roll-call audits.');
 

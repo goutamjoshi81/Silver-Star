@@ -227,6 +227,27 @@ export const api = {
       '/deployments/assign-officer',
       { method: 'POST', body: JSON.stringify(data) }
     ),
+  getDeploymentPhotoEvidence: (params?: { clientId?: string; siteId?: string; date?: string; officerId?: string; search?: string }) => {
+    const q = new URLSearchParams(params as any).toString();
+    return request<any[]>(`/deployments/photo-evidence${q ? `?${q}` : ''}`);
+  },
+  uploadDeploymentPhotoEvidence: (data: {
+    siteId: string;
+    clientId?: string;
+    officerId?: string;
+    photoUrl: string;
+    shift?: string;
+    notes?: string;
+    staffRecords?: any[];
+    totalPresent?: number;
+    totalAbsent?: number;
+    totalSanctioned?: number;
+    date?: string;
+  }) =>
+    request<{ success: boolean; id: string; message: string; audit: any }>('/deployments/photo-evidence', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   // Attendance & GPS
   getAttendance: (params?: { date?: string; startDate?: string; endDate?: string; employeeId?: string; siteId?: string; clientId?: string; search?: string; sortBy?: string; order?: string; includeDeployed?: string }) => {

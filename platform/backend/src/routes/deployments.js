@@ -286,5 +286,148 @@ router.post('/assign-officer', async (req, res) => {
   }
 });
 
+// GET /photo-evidence: Fetch staff photo evidence & roll-call muster proofs uploaded by field officers
+router.get('/photo-evidence', async (req, res) => {
+  try {
+    const { clientId, siteId, officerId, date, search } = req.query;
+    let sql = `
+      SELECT sma.*, 
+             s.name as site_name, s.address as site_address,
+             COALESCE(sma.client_id, s.client_id, c.id) as client_id,
+             COALESCE(c.name, 'Corporate Client') as client_name,
+             e.name as officer_name, e.employee_code as officer_code, e.photo as officer_photo, e.phone as officer_phone
+      FROM site_muster_audits sma
+      JOIN sites s ON sma.site_id = s.id
+      LEFT JOIN clients c ON (s.client_id = c.id OR sma.client_id = c.id)
+      JOIN employees e ON sma.officer_id = e.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (clientId && clientId !== 'All' && clientId !== 'all') {
+      params.push(clientId);
+      sql += ` AND (sma.client_id = $${params.length} OR s.client_id = $${params.length} OR c.name ILIKE $${params.length})`;
+    }
+    if (siteId && siteId !== 'All' && siteId !== 'all') {
+      params.push(siteId);
+      sql += ` AND sma.site_id = $${params.length}`;
+    }
+    if (officerId && officerId !== 'All' && officerId !== 'all') {
+      params.push(officerId);
+      sql += ` AND (sma.officer_id = $${params.length} OR e.employee_code ILIKE $${params.length})`;
+    }
+    if (date && date !== 'all' && date !== 'ALL') {
+      if (date === 'today') {
+        sql += ` AND sma.date = CURRENT_DATE`;
+      } else {
+        params.push(date);
+        sql += ` AND sma.date = $${params.length}`;
+      }
+    }
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      sql += ` AND (c.name ILIKE $${params.length} OR s.name ILIKE $${params.length} OR e.name ILIKE $${params.length} OR e.employee_code ILIKE $${params.length} OR sma.notes ILIKE $${params.length})`;
+    }
+
+    sql += ' ORDER BY sma.created_at DESC, sma.date DESC LIMIT 200';
+
+    const { rows } = await query(sql, params);
+    res.json(rows.map(r => ({
+      id: r.id,
+      officerId: r.officer_id,
+      officerName: r.officer_name,
+      officerCode: r.officer_code,
+      officerPhone: r.officer_phone,
+      officerPhoto: r.officer_photo,
+      siteId: r.site_id,
+      siteName: r.site_name,
+      siteAddress: r.site_address,
+      clientId: r.client_id,
+      clientName: r.client_name,
+      date: toDateStr(r.date),
+      shift: r.shift,
+      totalSanctioned: r.total_sanctioned,
+      totalPresent: r.total_present,
+      totalAbsent: r.total_absent,
+      photoUrl: r.muster_photo_url,
+      latitude: r.latitude,
+      longitude: r.longitude,
+      isGeofenceVerified: r.is_geofence_verified,
+      distanceMeters: r.distance_meters,
+      notes: r.notes,
+      staffRecords: r.staff_records,
+      createdAt: r.created_at,
+    })));
+  } catch (err) {
+    console.error('Error fetching deployment photo evidence:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /photo-evidence: Log new staff photo evidence for a deployment / site inspection
+router.post('/photo-evidence', async (req, res) => {
+  try {
+    const { siteId, clientId, officerId, photoUrl, shift, notes, totalPresent, totalAbsent, totalSanctioned, staffRecords, date, isGeofenceVerified, latitude, longitude } = req.body;
+    if (!siteId || !photoUrl) {
+      return res.status(400).json({ error: 'siteId and photoUrl are required' });
+    }
+
+    // Resolve site & client
+    const siteRes = await query('SELECT id, name, client_id, supervisor_id FROM sites WHERE id = $1', [siteId]);
+    if (siteRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Site not found' });
+    }
+    const site = siteRes.rows[0];
+    const resolvedClientId = clientId || site.client_id;
+    
+    // Resolve officer
+    let validOfficerId = officerId || site.supervisor_id;
+    if (!validOfficerId) {
+      const fallbackOfficer = await query("SELECT id FROM employees WHERE designation_id IN (SELECT id FROM designations WHERE name ILIKE '%officer%' OR name ILIKE '%supervisor%') LIMIT 1");
+      validOfficerId = fallbackOfficer.rows[0]?.id || 'EMP39266581';
+    } else {
+      const offCheck = await query('SELECT id FROM employees WHERE id = $1 OR employee_code = $1', [validOfficerId]);
+      if (offCheck.rows.length > 0) validOfficerId = offCheck.rows[0].id;
+    }
+
+    const auditId = `MUSTER_${Date.now().toString().slice(-6)}`;
+    const auditDate = date || new Date().toISOString().split('T')[0];
+    const { rows } = await query(`
+      INSERT INTO site_muster_audits (
+        id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
+        muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+      RETURNING *
+    `, [
+      auditId,
+      validOfficerId,
+      siteId,
+      resolvedClientId,
+      auditDate,
+      shift || 'Day Shift (06:00 - 14:00)',
+      totalSanctioned || (staffRecords ? staffRecords.length : 1),
+      totalPresent !== undefined ? totalPresent : (staffRecords ? staffRecords.filter(s => s.status !== 'Absent').length : 1),
+      totalAbsent !== undefined ? totalAbsent : (staffRecords ? staffRecords.filter(s => s.status === 'Absent').length : 0),
+      photoUrl,
+      latitude || null,
+      longitude || null,
+      isGeofenceVerified !== undefined ? isGeofenceVerified : true,
+      12,
+      notes || 'Turnout verification and staff roll-call photo proof',
+      JSON.stringify(staffRecords || []),
+    ]);
+
+    res.status(201).json({
+      success: true,
+      id: auditId,
+      message: 'Staff photo evidence logged successfully',
+      audit: rows[0],
+    });
+  } catch (err) {
+    console.error('Error in /deployments/photo-evidence:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
 
