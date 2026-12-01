@@ -22,14 +22,14 @@ export default function ClientMobileHome({ currentUser, onNavigateTab }: ClientM
     Promise.all([
       api.getClients().catch(() => []),
       api.getSites(targetClientId).catch(() => []),
-      api.getDeployments({ clientId: targetClientId }).catch(() => []),
+      api.getDeployments({ clientId: targetClientId, status: 'Active' }).catch(() => []),
       api.getAttendance({ clientId: targetClientId, date: today }).catch(() => []),
     ]).then(([clientsData, sitesData, depData, attData]) => {
       if (!isMounted) return;
       const foundClient = (clientsData || []).find((c: any) => c.id === targetClientId) || currentUser;
       setClient(foundClient);
       setSites(sitesData || []);
-      setDeployments(depData || []);
+      setDeployments((depData || []).filter((d: any) => d.status === 'Active'));
       setAttendance(attData || []);
       setLoading(false);
     });
@@ -38,7 +38,7 @@ export default function ClientMobileHome({ currentUser, onNavigateTab }: ClientM
   }, [currentUser]);
 
   const presentCount = attendance.filter((a) => a.punchIn).length;
-  const totalDeployed = deployments.length || 4;
+  const totalDeployed = deployments.length;
   const absentCount = Math.max(0, totalDeployed - presentCount);
 
   return (

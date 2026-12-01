@@ -4,18 +4,24 @@ import { toDateStr } from '../utils/date.js';
 
 const router = express.Router();
 
-// GET all deployments
+// GET all deployments (defaults to Active deployments unless status=All or a specific status is requested)
 router.get('/', async (req, res) => {
   try {
-    const { siteId, clientId, status } = req.query;
+    const { siteId, clientId, employeeId, status } = req.query;
+    const effectiveStatus = status === undefined ? 'Active' : status;
+
     let sql = `
       SELECT dep.*, 
-             e.name as employee_name, e.employee_code, e.phone as employee_phone,
+             e.name as employee_name, e.employee_code, e.phone as employee_phone, e.photo as employee_photo,
+             COALESCE(des.name, 'Security Staff') as designation_name,
+             COALESCE(d.name, 'Operations') as department_name,
              s.name as site_name,
              c.name as client_name,
              sh.name as shift_name
       FROM deployments dep
       JOIN employees e ON dep.employee_id = e.id
+      LEFT JOIN designations des ON e.designation_id = des.id
+      LEFT JOIN departments d ON e.department_id = d.id
       JOIN sites s ON dep.site_id = s.id
       JOIN clients c ON dep.client_id = c.id
       LEFT JOIN shifts sh ON dep.shift_id = sh.id
@@ -30,14 +36,31 @@ router.get('/', async (req, res) => {
       params.push(clientId);
       sql += ` AND dep.client_id = $${params.length}`;
     }
-    if (status) {
-      params.push(status);
+    if (employeeId) {
+      params.push(employeeId);
+      sql += ` AND (dep.employee_id = $${params.length} OR e.employee_code = $${params.length})`;
+    }
+    if (effectiveStatus && String(effectiveStatus).toLowerCase() !== 'all') {
+      params.push(effectiveStatus);
       sql += ` AND dep.status = $${params.length}`;
     }
     sql += ' ORDER BY dep.created_at DESC';
 
     const { rows } = await query(sql, params);
-    res.json(rows.map(r => ({
+
+    // Prevent duplicate active deployment rows for the same employee+site in listings
+    const seen = new Set();
+    const filteredRows = [];
+    for (const r of rows) {
+      if (r.status === 'Active') {
+        const key = `${r.employee_id}__${r.site_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      filteredRows.push(r);
+    }
+
+    res.json(filteredRows.map(r => ({
       id: r.id,
       siteId: r.site_id,
       siteName: r.site_name,
@@ -47,6 +70,9 @@ router.get('/', async (req, res) => {
       employeeName: r.employee_name,
       employeeCode: r.employee_code,
       employeePhone: r.employee_phone,
+      employeePhoto: r.employee_photo,
+      designationName: r.designation_name,
+      departmentName: r.department_name,
       shiftId: r.shift_id,
       shiftName: r.shift_name,
       startDate: toDateStr(r.start_date),
@@ -69,9 +95,9 @@ router.post('/', async (req, res) => {
 
     // Verify site, client, employee existence in DB
     const [siteCheck, clientCheck, empCheck] = await Promise.all([
-      query('SELECT id FROM sites WHERE id = $1', [siteId]),
-      query('SELECT id FROM clients WHERE id = $1', [clientId]),
-      query('SELECT id FROM employees WHERE id = $1', [employeeId]),
+      query('SELECT id, name FROM sites WHERE id = $1', [siteId]),
+      query('SELECT id, name FROM clients WHERE id = $1', [clientId]),
+      query('SELECT id, name, employee_code FROM employees WHERE id = $1 OR employee_code = $1', [employeeId]),
     ]);
 
     if (siteCheck.rows.length === 0) {
@@ -84,29 +110,101 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: `Employee ${employeeId} does not exist in database` });
     }
 
-    const id = `DEP${Date.now().toString().slice(-6)}`;
+    const resolvedEmpId = empCheck.rows[0].id;
+
+    // Mark any prior active deployments for this employee as Relieved to prevent duplicate active records
+    await query(
+      `UPDATE deployments
+       SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+       WHERE employee_id = $1 AND status = 'Active'`,
+      [resolvedEmpId]
+    );
+
+    const id = `DEP${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
 
     // Insert deployment record
     const { rows } = await query(
       `INSERT INTO deployments (id, site_id, client_id, employee_id, shift_id, start_date, status, deployed_by)
        VALUES ($1, $2, $3, $4, $5, $6, 'Active', $7)
        RETURNING *`,
-      [id, siteId, clientId, employeeId, shiftId || null, startDate || new Date().toISOString().split('T')[0], deployedBy || 'Admin']
+      [id, siteId, clientId, resolvedEmpId, shiftId || null, startDate || new Date().toISOString().split('T')[0], deployedBy || 'Admin']
     );
 
     // Update employee deployed site and client
     await query(
       `UPDATE employees SET deployed_site_id = $1, deployed_client_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
-      [siteId, clientId, employeeId]
+      [siteId, clientId, resolvedEmpId]
     );
 
-    res.status(201).json(rows[0]);
+    res.status(201).json({
+      ...rows[0],
+      siteId: rows[0].site_id,
+      siteName: siteCheck.rows[0].name,
+      clientId: rows[0].client_id,
+      clientName: clientCheck.rows[0].name,
+      employeeId: resolvedEmpId,
+      employeeName: empCheck.rows[0].name,
+      employeeCode: empCheck.rows[0].employee_code,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// DELETE / Relieve deployment
+// POST /relieve: Relieve an employee from their active site deployment (relieves all active deployment records & clears employee post)
+router.post('/relieve', async (req, res) => {
+  try {
+    const { employeeId, siteId } = req.body;
+    if (!employeeId) {
+      return res.status(400).json({ error: 'employeeId is required' });
+    }
+
+    const empRes = await query('SELECT id, name, deployed_site_id FROM employees WHERE id = $1 OR employee_code = $1', [employeeId]);
+    if (empRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    const resolvedEmpId = empRes.rows[0].id;
+
+    if (siteId) {
+      await query(
+        `UPDATE deployments
+         SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+         WHERE employee_id = $1 AND site_id = $2 AND status = 'Active'`,
+        [resolvedEmpId, siteId]
+      );
+      await query(
+        `UPDATE employees
+         SET deployed_site_id = NULL, deployed_client_id = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND (deployed_site_id = $2 OR deployed_site_id IS NULL)`,
+        [resolvedEmpId, siteId]
+      );
+    } else {
+      await query(
+        `UPDATE deployments
+         SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+         WHERE employee_id = $1 AND status = 'Active'`,
+        [resolvedEmpId]
+      );
+      await query(
+        `UPDATE employees
+         SET deployed_site_id = NULL, deployed_client_id = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [resolvedEmpId]
+      );
+    }
+
+    res.json({
+      success: true,
+      employeeId: resolvedEmpId,
+      employeeName: empRes.rows[0].name,
+      message: `${empRes.rows[0].name} relieved from site deployment`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE / Relieve deployment by deployment ID
 router.delete('/:id', async (req, res) => {
   try {
     const depRes = await query('SELECT * FROM deployments WHERE id = $1', [req.params.id]);
@@ -115,12 +213,19 @@ router.delete('/:id', async (req, res) => {
     }
     const dep = depRes.rows[0];
 
-    // Mark deployment relieved
-    await query('UPDATE deployments SET status = $1, end_date = CURRENT_DATE WHERE id = $2', ['Relieved', req.params.id]);
+    // Mark this deployment and any duplicate active rows for the same employee & site as Relieved
+    await query(
+      `UPDATE deployments
+       SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 OR (employee_id = $2 AND site_id = $3 AND status = 'Active')`,
+      [req.params.id, dep.employee_id, dep.site_id]
+    );
 
     // Clear employee deployment if still assigned to this site
     await query(
-      `UPDATE employees SET deployed_site_id = NULL, deployed_client_id = NULL WHERE id = $1 AND deployed_site_id = $2`,
+      `UPDATE employees
+       SET deployed_site_id = NULL, deployed_client_id = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND (deployed_site_id = $2 OR deployed_site_id IS NULL)`,
       [dep.employee_id, dep.site_id]
     );
 
@@ -196,21 +301,29 @@ router.post('/bulk-excel', async (req, res) => {
           WHERE id = $5
         `, [name, phone, siteId, clientId, employeeId]);
       } else {
-        employeeId = `EMP_${rawCode.replace(/[^a-zA-Z0-9]/g, '')}_${Date.now().toString().slice(-4)}`;
-        await query(`
+        const candidateId = `EMP_${rawCode.replace(/[^a-zA-Z0-9]/g, '')}_${Date.now().toString().slice(-4)}`;
+        const empUpsert = await query(`
           INSERT INTO employees (id, employee_code, name, phone, deployed_site_id, deployed_client_id, status)
           VALUES ($1, $2, $3, $4, $5, $6, 'Active')
           ON CONFLICT (employee_code) DO UPDATE 
           SET deployed_site_id = EXCLUDED.deployed_site_id, deployed_client_id = EXCLUDED.deployed_client_id, updated_at = CURRENT_TIMESTAMP
-        `, [employeeId, rawCode, name, phone, siteId, clientId]);
+          RETURNING id
+        `, [candidateId, rawCode, name, phone, siteId, clientId]);
+        employeeId = empUpsert.rows[0].id;
       }
+
+      // Relieve prior active deployments on other sites for this employee
+      await query(`
+        UPDATE deployments SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+        WHERE employee_id = $1 AND status = 'Active' AND site_id != $2
+      `, [employeeId, siteId]);
 
       // Upsert into deployments
       const depId = `DEP_${siteId}_${employeeId}`.slice(0, 50);
       await query(`
         INSERT INTO deployments (id, site_id, client_id, employee_id, start_date, status, deployed_by)
         VALUES ($1, $2, $3, $4, CURRENT_DATE, 'Active', 'Ops Excel Import')
-        ON CONFLICT (id) DO UPDATE SET status = 'Active', updated_at = CURRENT_TIMESTAMP
+        ON CONFLICT (id) DO UPDATE SET client_id = EXCLUDED.client_id, status = 'Active', end_date = NULL, updated_at = CURRENT_TIMESTAMP
       `, [depId, siteId, clientId, employeeId]);
 
       // Automatically record attendance for today's deployed staff roster

@@ -15,10 +15,10 @@ export default function ClientMobileDeployment({ currentUser }: ClientMobileDepl
     let isMounted = true;
     const targetClientId = currentUser?.clientId || currentUser?.id || 'CLI001';
 
-    api.getDeployments({ clientId: targetClientId })
+    api.getDeployments({ clientId: targetClientId, status: 'Active' })
       .then((data) => {
         if (!isMounted) return;
-        setDeployments(data || []);
+        setDeployments((data || []).filter((d: any) => d.status === 'Active'));
         setLoading(false);
       })
       .catch(() => setLoading(false));

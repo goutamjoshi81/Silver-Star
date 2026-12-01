@@ -599,46 +599,57 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       officerCode = empRes.rows[0].employee_code;
     }
 
-    // 1. Fetch Assigned Client Sites
+    // 1. Fetch Assigned Client Sites (both Inspecting Officer assignments AND active Staff Deployments)
     const sitesSql = `
-      SELECT DISTINCT s.*, c.name as client_name, c.contact_person, c.phone as client_phone
+      SELECT DISTINCT ON (s.id) s.*,
+             c.name as client_name, c.contact_person, c.phone as client_phone,
+             (s.supervisor_id = $1 OR cia.officer_id = $1) as is_officer,
+             (e_self.deployed_site_id = s.id OR dep_self.employee_id IS NOT NULL) as is_deployed,
+             sh.name as deployed_shift_name,
+             dep_self.start_date as deployed_start_date
       FROM sites s
       JOIN clients c ON s.client_id = c.id
       LEFT JOIN client_inspection_assignments cia ON s.id = cia.site_id AND cia.officer_id = $1
-      WHERE s.supervisor_id = $1 OR cia.officer_id = $1
-      ORDER BY s.name ASC
+      LEFT JOIN employees e_self ON e_self.id = $1 AND e_self.deployed_site_id = s.id AND e_self.status = 'Active'
+      LEFT JOIN LATERAL (
+        SELECT employee_id, shift_id, start_date
+        FROM deployments
+        WHERE site_id = s.id AND employee_id = $1 AND status = 'Active'
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) dep_self ON true
+      LEFT JOIN shifts sh ON dep_self.shift_id = sh.id
+      WHERE s.supervisor_id = $1
+         OR cia.officer_id = $1
+         OR e_self.deployed_site_id = s.id
+         OR dep_self.employee_id IS NOT NULL
+      ORDER BY s.id, s.name ASC
     `;
     const sitesRes = await query(sitesSql, [targetId]);
+    sitesRes.rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
     const assignedClients = [];
+    let activeDeployment = null;
     for (const s of sitesRes.rows) {
-      // Get deployed staff (guards/housekeepers) for this site
+      // Get all actively deployed staff (guards/housekeepers) for this site (no duplicates)
       const staffRes = await query(`
         SELECT e.id as "employeeId", e.employee_code as "employeeCode", e.name, e.photo, e.phone,
                COALESCE(des.name, 'Security Staff') as designation, 
-               COALESCE(d.name, 'Security') as department, 'Present' as status
-        FROM deployments dep
-        JOIN employees e ON dep.employee_id = e.id
+               COALESCE(d.name, 'Operations') as department, 'Present' as status
+        FROM employees e
         LEFT JOIN designations des ON e.designation_id = des.id
         LEFT JOIN departments d ON e.department_id = d.id
-        WHERE dep.site_id = $1 AND dep.status = 'Active' AND e.status = 'Active'
+        WHERE e.status = 'Active'
+          AND (
+            e.deployed_site_id = $1
+            OR EXISTS (
+              SELECT 1 FROM deployments dep
+              WHERE dep.employee_id = e.id AND dep.site_id = $1 AND dep.status = 'Active'
+            )
+          )
         ORDER BY des.name ASC, e.name ASC
       `, [s.id]);
-
-      let staffList = staffRes.rows;
-      if (staffList.length === 0) {
-        const fallbackStaff = await query(`
-          SELECT e.id as "employeeId", e.employee_code as "employeeCode", e.name, e.photo, e.phone,
-                 COALESCE(des.name, 'Security Staff') as designation, 
-                 COALESCE(d.name, 'Operations') as department, 'Present' as status
-          FROM employees e
-          LEFT JOIN designations des ON e.designation_id = des.id
-          LEFT JOIN departments d ON e.department_id = d.id
-          WHERE e.deployed_site_id = $1 AND e.status = 'Active'
-          ORDER BY des.name ASC, e.name ASC
-        `, [s.id]);
-        staffList = fallbackStaff.rows;
-      }
+      const staffList = staffRes.rows;
 
       // Check if audit done today
       const todayAudit = await query(
@@ -646,7 +657,13 @@ router.get('/officer-duties/:officerId', async (req, res) => {
         [s.id]
       );
 
-      assignedClients.push({
+      const assignmentType = s.is_officer && s.is_deployed
+        ? 'Officer & Deployed'
+        : s.is_officer
+        ? 'Officer'
+        : 'Deployed';
+
+      const siteEntry = {
         id: s.id,
         siteId: s.id,
         name: s.name,
@@ -660,10 +677,20 @@ router.get('/officer-duties/:officerId', async (req, res) => {
         isEmergency: Boolean(s.is_emergency),
         siteType: s.site_type || 'Permanent',
         sanctionedStrength: Number(s.sanctioned_strength || staffList.length),
+        assignmentType,
+        isOfficer: Boolean(s.is_officer),
+        isDeployed: Boolean(s.is_deployed),
+        shiftName: s.deployed_shift_name || null,
+        startDate: s.deployed_start_date ? toDateStr(s.deployed_start_date) : null,
         deployedStaff: staffList,
         todayAuditCompleted: todayAudit.rows.length > 0,
         todayAudit: todayAudit.rows[0] || null,
-      });
+      };
+
+      assignedClients.push(siteEntry);
+      if (s.is_deployed && !activeDeployment) {
+        activeDeployment = siteEntry;
+      }
     }
 
     // 2. Fetch Assigned Night Patrols
@@ -715,6 +742,7 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       officerId: targetId,
       officerName,
       officerCode,
+      activeDeployment,
       assignedClients,
       assignedPatrols,
       totalDutiesCount: assignedClients.length + assignedPatrols.length,

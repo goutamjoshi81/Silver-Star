@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '@mock/mockData';
-import { Users, UserPlus, Trash2, Building, Clock, Search, CheckCircle2 } from 'lucide-react';
+import { Users, UserPlus, Trash2, Building, Clock, Search, CheckCircle2, RefreshCw } from 'lucide-react';
 
 export default function OpsMobileDeployment() {
   const [deployments, setDeployments] = useState<any[]>([]);
@@ -9,6 +9,8 @@ export default function OpsMobileDeployment() {
   const [loading, setLoading] = useState(true);
   const [showDeployModal, setShowDeployModal] = useState(false);
   const [search, setSearch] = useState('');
+  const [relievingId, setRelievingId] = useState<string | null>(null);
+  const [confirmRelieveId, setConfirmRelieveId] = useState<string | null>(null);
 
   // Form State
   const [selectedEmp, setSelectedEmp] = useState('');
@@ -23,14 +25,17 @@ export default function OpsMobileDeployment() {
   const loadData = () => {
     setLoading(true);
     Promise.all([
-      api.getDeployments().catch(() => []),
+      api.getDeployments({ status: 'Active' }).catch(() => []),
       api.getEmployees().catch(() => []),
       api.getSites().catch(() => []),
     ]).then(([deps, emps, sts]) => {
-      setDeployments(deps || []);
-      setEmployees(emps || []);
+      setDeployments((deps || []).filter((d: any) => d.status === 'Active'));
+      const empList = emps || [];
+      setEmployees(empList);
       setSites(sts || []);
-      if (emps && emps.length > 0) setSelectedEmp(emps[0].id);
+      const reserve = empList.filter((e: any) => !e.deployedSiteId);
+      if (reserve.length > 0) setSelectedEmp(reserve[0].id);
+      else if (empList.length > 0) setSelectedEmp(empList[0].id);
       if (sts && sts.length > 0) setSelectedSite(sts[0].id);
       setLoading(false);
     });
@@ -38,7 +43,7 @@ export default function OpsMobileDeployment() {
 
   const handleDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmp || !selectedSite) return;
+    if (!selectedEmp || !selectedSite || submitting) return;
     setSubmitting(true);
     try {
       const siteObj = sites.find((s) => s.id === selectedSite);
@@ -59,13 +64,17 @@ export default function OpsMobileDeployment() {
     }
   };
 
-  const handleRelieve = async (id: string) => {
-    if (!confirm('Are you sure you want to relieve this staff member from site?')) return;
+  const handleRelieve = async (dep: any) => {
+    if (relievingId) return;
+    setRelievingId(dep.id);
     try {
-      await api.relieveDeployment(id);
+      await api.relieveEmployeeDeployment({ employeeId: dep.employeeId, siteId: dep.siteId });
+      setConfirmRelieveId(null);
       loadData();
     } catch (err: any) {
       alert(err.message || 'Error relieving deployment');
+    } finally {
+      setRelievingId(null);
     }
   };
 
@@ -73,22 +82,34 @@ export default function OpsMobileDeployment() {
     (d) =>
       (d.employeeName && d.employeeName.toLowerCase().includes(search.toLowerCase())) ||
       (d.employeeCode && d.employeeCode.toLowerCase().includes(search.toLowerCase())) ||
-      (d.siteName && d.siteName.toLowerCase().includes(search.toLowerCase()))
+      (d.siteName && d.siteName.toLowerCase().includes(search.toLowerCase())) ||
+      (d.clientName && d.clientName.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
     <div className="p-3.5 sm:p-4 space-y-4 max-w-md mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-black text-[#1A2B79]">Workforce Deployments</h2>
           <p className="text-xs text-slate-500">Live staff allocations across client sites</p>
         </div>
-        <button
-          onClick={() => setShowDeployModal(true)}
-          className="flex items-center gap-1.5 px-3 py-2 bg-[#1A2B79] hover:bg-[#14215e] text-white rounded-xl text-xs font-bold shadow-md transition-colors"
-        >
-          <UserPlus size={14} /> Deploy Staff
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={loadData}
+            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
+            title="Refresh Deployments"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDeployModal(true)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-[#1A2B79] hover:bg-[#14215e] text-white rounded-xl text-xs font-bold shadow-md transition-colors"
+          >
+            <UserPlus size={14} /> Deploy Staff
+          </button>
+        </div>
       </div>
 
       {/* Search */}
@@ -142,13 +163,34 @@ export default function OpsMobileDeployment() {
                 </div>
               </div>
 
-              <div className="flex justify-end pt-1">
-                <button
-                  onClick={() => handleRelieve(dep.id)}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition-colors"
-                >
-                  <Trash2 size={11} /> Relieve from Site
-                </button>
+              <div className="flex justify-end gap-2 pt-1">
+                {confirmRelieveId === dep.id ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRelieveId(null)}
+                      className="text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={relievingId === dep.id}
+                      onClick={() => handleRelieve(dep)}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 px-2.5 py-1 rounded-lg transition-colors"
+                    >
+                      {relievingId === dep.id ? 'Relieving...' : 'Confirm Relieve'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRelieveId(dep.id)}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition-colors"
+                  >
+                    <Trash2 size={11} /> Relieve from Site
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -234,3 +276,4 @@ export default function OpsMobileDeployment() {
     </div>
   );
 }
+

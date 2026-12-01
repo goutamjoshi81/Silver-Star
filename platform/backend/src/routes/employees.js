@@ -495,6 +495,18 @@ router.put('/:id', async (req, res) => {
   try {
     const b = req.body;
     const sanitized = await sanitizeForeignKeys(b);
+    const clearDeployedSite = Object.prototype.hasOwnProperty.call(b, 'deployedSiteId') && (b.deployedSiteId === null || b.deployedSiteId === '');
+    const clearDeployedClient = Object.prototype.hasOwnProperty.call(b, 'deployedClientId') && (b.deployedClientId === null || b.deployedClientId === '');
+
+    // If deployedSiteId is set without deployedClientId, resolve clientId from sites table
+    let resolvedSiteId = sanitized.deployedSiteId !== undefined ? sanitized.deployedSiteId : b.deployedSiteId;
+    let resolvedClientId = sanitized.deployedClientId !== undefined ? sanitized.deployedClientId : b.deployedClientId;
+    if (resolvedSiteId && !resolvedClientId && !clearDeployedClient) {
+      const siteInfo = await query('SELECT client_id FROM sites WHERE id = $1', [resolvedSiteId]);
+      if (siteInfo.rows.length > 0) {
+        resolvedClientId = siteInfo.rows[0].client_id;
+      }
+    }
 
     const { rows } = await query(
       `UPDATE employees SET
@@ -507,32 +519,36 @@ router.put('/:id', async (req, res) => {
         status = COALESCE($7, status),
         onboarding_status = COALESCE($8, onboarding_status),
         kyc_status = COALESCE($9, kyc_status),
-        deployed_site_id = COALESCE($10, deployed_site_id),
-        deployed_client_id = COALESCE($11, deployed_client_id),
+        deployed_site_id = CASE WHEN $17::boolean THEN NULL ELSE COALESCE($10, deployed_site_id) END,
+        deployed_client_id = CASE WHEN $18::boolean THEN NULL ELSE COALESCE($11, deployed_client_id) END,
         bank_name = COALESCE($12, bank_name),
         account_number = COALESCE($13, account_number),
         ifsc = COALESCE($14, ifsc),
         pf_number = COALESCE($15, pf_number),
+        photo = COALESCE($19, photo),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $16
       RETURNING *`,
       [
-        b.name,
-        b.phone,
-        b.email,
-        b.address,
-        sanitized.departmentId !== undefined ? sanitized.departmentId : b.departmentId,
-        sanitized.designationId !== undefined ? sanitized.designationId : b.designationId,
-        b.status,
-        b.onboardingStatus,
-        b.kycStatus,
-        sanitized.deployedSiteId !== undefined ? sanitized.deployedSiteId : b.deployedSiteId,
-        sanitized.deployedClientId !== undefined ? sanitized.deployedClientId : b.deployedClientId,
-        b.bankName,
-        b.accountNumber,
-        b.ifsc,
-        b.pfNumber,
+        b.name ?? null,
+        b.phone ?? null,
+        b.email ?? null,
+        b.address ?? null,
+        (sanitized.departmentId !== undefined ? sanitized.departmentId : b.departmentId) ?? null,
+        (sanitized.designationId !== undefined ? sanitized.designationId : b.designationId) ?? null,
+        b.status ?? null,
+        b.onboardingStatus ?? null,
+        b.kycStatus ?? null,
+        clearDeployedSite ? null : (resolvedSiteId ?? null),
+        (clearDeployedClient || clearDeployedSite) ? null : (resolvedClientId ?? null),
+        b.bankName ?? null,
+        b.accountNumber ?? null,
+        b.ifsc ?? null,
+        b.pfNumber ?? null,
         req.params.id,
+        clearDeployedSite,
+        clearDeployedClient || clearDeployedSite,
+        b.photo ?? null,
       ]
     );
 
@@ -540,7 +556,37 @@ router.put('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Employee not found' });
     }
 
-    res.json(formatEmployee(rows[0]));
+    const updatedEmp = rows[0];
+
+    // Keep deployments table synchronized when deployment changes via PUT /employees/:id
+    if (clearDeployedSite) {
+      await query(
+        `UPDATE deployments SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+         WHERE employee_id = $1 AND status = 'Active'`,
+        [updatedEmp.id]
+      );
+    } else if (resolvedSiteId && resolvedClientId) {
+      await query(
+        `UPDATE deployments SET status = 'Relieved', end_date = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+         WHERE employee_id = $1 AND status = 'Active' AND site_id != $2`,
+        [updatedEmp.id, resolvedSiteId]
+      );
+      const activeCheck = await query(
+        `SELECT id FROM deployments WHERE employee_id = $1 AND site_id = $2 AND status = 'Active' LIMIT 1`,
+        [updatedEmp.id, resolvedSiteId]
+      );
+      if (activeCheck.rows.length === 0) {
+        const depId = `DEP_${resolvedSiteId}_${updatedEmp.id}`.slice(0, 50);
+        await query(
+          `INSERT INTO deployments (id, site_id, client_id, employee_id, start_date, status, deployed_by)
+           VALUES ($1, $2, $3, $4, CURRENT_DATE, 'Active', 'Operations')
+           ON CONFLICT (id) DO UPDATE SET client_id = EXCLUDED.client_id, status = 'Active', end_date = NULL, updated_at = CURRENT_TIMESTAMP`,
+          [depId, resolvedSiteId, resolvedClientId, updatedEmp.id]
+        );
+      }
+    }
+
+    res.json(formatEmployee(updatedEmp));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

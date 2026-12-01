@@ -66,15 +66,15 @@ export default function OpsMobileHome({ onNavigateTab, currentUser }: OpsMobileH
         <div className="mt-4 pt-3 border-t border-white/15 grid grid-cols-3 gap-2 text-center text-xs">
           <div>
             <span className="text-[10px] text-white/70 block">Active Sites</span>
-            <span className="text-base font-black text-white">{kpis.activeSites || 4}</span>
+            <span className="text-base font-black text-white">{kpis.activeWorkLocations ?? kpis.activeSites ?? 0}</span>
           </div>
           <div>
             <span className="text-[10px] text-white/70 block">Deployed Staff</span>
-            <span className="text-base font-black text-cyan-300">{kpis.deployedCount || 4}</span>
+            <span className="text-base font-black text-cyan-300">{kpis.employeesDeployed ?? kpis.deployedCount ?? 0}</span>
           </div>
           <div>
             <span className="text-[10px] text-white/70 block">Present Today</span>
-            <span className="text-base font-black text-emerald-300">{kpis.presentToday || 3}</span>
+            <span className="text-base font-black text-emerald-300">{kpis.presentToday ?? 0}</span>
           </div>
         </div>
       </div>

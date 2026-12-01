@@ -282,41 +282,25 @@ router.get('/sites/:id/deployed-staff', async (req, res) => {
     const siteId = req.params.id;
     const { rows } = await query(
       `SELECT e.id, e.employee_code, e.name, e.photo, e.phone, e.blood_group,
-              des.name as designation, d.name as department, dep.shift_id,
-              s.name as shift_name, dep.status as deployment_status
-       FROM deployments dep
-       JOIN employees e ON dep.employee_id = e.id
+              des.name as designation, d.name as department,
+              latest_dep.shift_id, sh.name as shift_name,
+              COALESCE(latest_dep.status, 'Active') as deployment_status
+       FROM employees e
+       LEFT JOIN LATERAL (
+         SELECT shift_id, status
+         FROM deployments dep
+         WHERE dep.employee_id = e.id AND dep.site_id = $1 AND dep.status = 'Active'
+         ORDER BY dep.created_at DESC
+         LIMIT 1
+       ) latest_dep ON true
        LEFT JOIN designations des ON e.designation_id = des.id
        LEFT JOIN departments d ON e.department_id = d.id
-       LEFT JOIN shifts s ON dep.shift_id = s.id
-       WHERE dep.site_id = $1 AND dep.status = 'Active' AND e.status = 'Active'
+       LEFT JOIN shifts sh ON latest_dep.shift_id = sh.id
+       WHERE e.status = 'Active'
+         AND (e.deployed_site_id = $1 OR latest_dep.status = 'Active')
        ORDER BY des.name ASC, e.name ASC`,
       [siteId]
     );
-
-    // If no active deployments in deployments table, fallback to employees with deployed_site_id
-    if (rows.length === 0) {
-      const fallback = await query(
-        `SELECT e.id, e.employee_code, e.name, e.photo, e.phone, e.blood_group,
-                des.name as designation, d.name as department, 'Active' as deployment_status
-         FROM employees e
-         LEFT JOIN designations des ON e.designation_id = des.id
-         LEFT JOIN departments d ON e.department_id = d.id
-         WHERE e.deployed_site_id = $1 AND e.status = 'Active'
-         ORDER BY des.name ASC, e.name ASC`,
-        [siteId]
-      );
-      return res.json(fallback.rows.map(r => ({
-        id: r.id,
-        employeeCode: r.employee_code,
-        name: r.name,
-        photo: r.photo || '',
-        phone: r.phone,
-        bloodGroup: r.blood_group || 'O+',
-        designation: r.designation || 'Staff',
-        department: r.department || 'Operations',
-      })));
-    }
 
     res.json(rows.map(r => ({
       id: r.id,
@@ -327,8 +311,8 @@ router.get('/sites/:id/deployed-staff', async (req, res) => {
       bloodGroup: r.blood_group || 'O+',
       designation: r.designation || 'Staff',
       department: r.department || 'Operations',
-      shiftId: r.shift_id,
-      shiftName: r.shift_name,
+      shiftId: r.shift_id || null,
+      shiftName: r.shift_name || null,
     })));
   } catch (err) {
     res.status(500).json({ error: err.message });

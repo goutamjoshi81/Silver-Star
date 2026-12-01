@@ -217,6 +217,11 @@ export const api = {
   createDeployment: (data: { siteId: string; clientId: string; employeeId: string; shiftId?: string; startDate?: string; deployedBy?: string }) =>
     request<any>('/deployments', { method: 'POST', body: JSON.stringify(data) }),
   relieveDeployment: (id: string) => request<any>(`/deployments/${id}`, { method: 'DELETE' }),
+  relieveEmployeeDeployment: (data: { employeeId: string; siteId?: string }) =>
+    request<{ success: boolean; employeeId: string; employeeName: string; message: string }>('/deployments/relieve', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   uploadStaffExcel: (data: { clientId: string; siteId: string; officerId?: string; staff: any[] }) =>
     request<{ success: boolean; count: number; siteId: string; siteName: string; clientId: string; clientName: string; officerId?: string; staff: any[]; message: string }>(
       '/deployments/bulk-excel',

@@ -102,21 +102,11 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
           if (staff && staff.length > 0) {
             setDeployedStaff(staff.map((s: any) => ({ ...s, status: 'Present' })));
           } else {
-            // Default mock roster if site was newly created
-            setDeployedStaff([
-              { employeeId: 'EMP001', name: 'Ramesh Gowda', employeeCode: 'SS-10001', designation: 'Head Guard', department: 'Security', status: 'Present' },
-              { employeeId: 'EMP002', name: 'Suresh Patil', employeeCode: 'SS-10002', designation: 'Security Guard', department: 'Security', status: 'Present' },
-              { employeeId: 'EMP003', name: 'Mahesh Kumar', employeeCode: 'SS-10003', designation: 'Security Guard', department: 'Security', status: 'Present' },
-              { employeeId: 'EMP004', name: 'Laxmi Bai', employeeCode: 'SS-10004', designation: 'Housekeeper', department: 'Housekeeping', status: 'Present' },
-            ]);
+            setDeployedStaff([]);
           }
         })
         .catch(() => {
-          setDeployedStaff([
-            { employeeId: 'EMP001', name: 'Ramesh Gowda', employeeCode: 'SS-10001', designation: 'Head Guard', department: 'Security', status: 'Present' },
-            { employeeId: 'EMP002', name: 'Suresh Patil', employeeCode: 'SS-10002', designation: 'Security Guard', department: 'Security', status: 'Present' },
-            { employeeId: 'EMP003', name: 'Mahesh Kumar', employeeCode: 'SS-10003', designation: 'Security Guard', department: 'Security', status: 'Present' },
-          ]);
+          setDeployedStaff([]);
         });
     }
   }, [activeClientSite]);
@@ -337,14 +327,25 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
         </div>
 
         {/* Assigned Duties Summary Banner */}
-        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/90">
+        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/90 gap-2">
           <span className="flex items-center gap-1.5 font-bold">
             <ShieldCheck size={14} className="text-emerald-400" />
-            <span>Today's Dispatched Duties:</span>
+            <span>Today's Duties & Deployments:</span>
           </span>
-          <span className="font-extrabold text-[11px] px-2 py-0.5 rounded-lg bg-white/10 border border-white/20">
-            {totalDuties === 0 ? '0 Assigned' : `${totalDuties} Active (${assignedClients.length} Roll-Call, ${assignedPatrols.length} Patrol)`}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="font-extrabold text-[11px] px-2 py-0.5 rounded-lg bg-white/10 border border-white/20">
+              {totalDuties === 0 ? '0 Assigned' : `${totalDuties} Active (${assignedClients.length} Site, ${assignedPatrols.length} Patrol)`}
+            </span>
+            <button
+              type="button"
+              onClick={loadOfficerDuties}
+              disabled={loadingDuties}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-200 transition-colors cursor-pointer"
+              title="Refresh Duties & Deployments"
+            >
+              <RefreshCw size={12} className={loadingDuties ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -402,10 +403,16 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
               </div>
               <div>
                 <h3 className="text-xs font-black text-gray-900 uppercase tracking-wide">
-                  Assigned Client Visit & Roll-Call
+                  {activeClientSite.assignmentType === 'Deployed'
+                    ? 'Active Site Deployment'
+                    : 'Assigned Client Visit & Roll-Call'}
                 </h3>
                 <p className="text-[10px] text-gray-500">
-                  {assignedClients.length > 1 ? `Site ${selectedSiteIndex + 1} of ${assignedClients.length}` : 'Assigned Client Facility'}
+                  {activeClientSite.assignmentType === 'Deployed'
+                    ? `Deployed Post${activeClientSite.shiftName ? ` · ${activeClientSite.shiftName}` : ''}`
+                    : assignedClients.length > 1
+                    ? `Site ${selectedSiteIndex + 1} of ${assignedClients.length}`
+                    : 'Assigned Client Facility'}
                 </p>
               </div>
             </div>

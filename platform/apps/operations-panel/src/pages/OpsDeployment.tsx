@@ -28,6 +28,8 @@ export default function OpsDeployment() {
   }>({ open: false })
   const [selectedEmpId, setSelectedEmpId] = useState<string>('')
   const [selectedShiftId, setSelectedShiftId] = useState<string>('SHF001')
+  const [submittingDeploy, setSubmittingDeploy] = useState<boolean>(false)
+  const [relievingEmpId, setRelievingEmpId] = useState<string | null>(null)
 
   // 2. Excel Bulk Staff Upload & Officer Assignment Modal
   const [excelModal, setExcelModal] = useState<{
@@ -359,9 +361,10 @@ export default function OpsDeployment() {
 
   const handleConfirmDeploy = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedEmpId || !deployModal.siteId) return
+    if (!selectedEmpId || !deployModal.siteId || submittingDeploy) return
 
     const emp = employeesList.find(e => e.id === selectedEmpId)
+    setSubmittingDeploy(true)
     try {
       await api.createDeployment({
         siteId: deployModal.siteId!,
@@ -371,26 +374,29 @@ export default function OpsDeployment() {
         deployedBy: 'Operations Manager',
       })
       await loadData()
-      setToastMessage(`Successfully deployed ${emp?.name} to ${deployModal.clientName}!`)
+      setToastMessage(`Successfully deployed ${emp?.name} to ${deployModal.clientName}! Synced to mobile app.`)
+      setDeployModal({ open: false })
     } catch (err: any) {
       setToastMessage(`Error deploying: ${err.message}`)
+    } finally {
+      setSubmittingDeploy(false)
+      setTimeout(() => setToastMessage(null), 4000)
     }
-    setTimeout(() => setToastMessage(null), 4000)
-    setDeployModal({ open: false })
   }
 
-  const handleRelieve = async (empId: string, empName: string, clientName: string) => {
+  const handleRelieve = async (empId: string, empName: string, clientName: string, siteId?: string) => {
+    if (relievingEmpId) return
+    setRelievingEmpId(empId)
     try {
-      await api.updateEmployee(empId, {
-        deployedSiteId: null,
-        deployedClientId: null,
-      })
+      await api.relieveEmployeeDeployment({ employeeId: empId, siteId })
       await loadData()
-      setToastMessage(`Relieved ${empName} from ${clientName}. Saved to database.`)
+      setToastMessage(`✓ Relieved ${empName} from ${clientName}. Moved back to Reserve Pool.`)
     } catch (err: any) {
       setToastMessage(`Error relieving: ${err.message}`)
+    } finally {
+      setRelievingEmpId(null)
+      setTimeout(() => setToastMessage(null), 4000)
     }
-    setTimeout(() => setToastMessage(null), 4000)
   }
 
   // Filter clients based on search query
@@ -757,11 +763,14 @@ export default function OpsDeployment() {
                                     </div>
                                   </div>
                                   <button
-                                    onClick={() => handleRelieve(emp.id, emp.name, client.name)}
-                                    className="text-[10px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-2 py-1 rounded border border-red-200 flex-shrink-0 cursor-pointer"
+                                    type="button"
+                                    onClick={() => handleRelieve(emp.id, emp.name, client.name, site.id)}
+                                    disabled={relievingEmpId === emp.id}
+                                    className="text-[10px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 px-2 py-1 rounded border border-red-200 flex-shrink-0 cursor-pointer flex items-center gap-1"
                                     title="Relieve employee from this client site"
                                   >
-                                    Relieve
+                                    {relievingEmpId === emp.id ? <Loader2 size={10} className="animate-spin" /> : null}
+                                    <span>{relievingEmpId === emp.id ? 'Relieving...' : 'Relieve'}</span>
                                   </button>
                                 </div>
                               )
@@ -1081,10 +1090,11 @@ export default function OpsDeployment() {
               </button>
               <button
                 type="submit"
-                disabled={undeployed.length === 0}
-                className="px-4 py-2 bg-[#202B75] text-white rounded-xl text-xs font-bold hover:bg-[#161f56] disabled:opacity-50"
+                disabled={undeployed.length === 0 || submittingDeploy}
+                className="px-4 py-2 bg-[#202B75] text-white rounded-xl text-xs font-bold hover:bg-[#161f56] disabled:opacity-50 flex items-center gap-1.5"
               >
-                Confirm Deployment
+                {submittingDeploy ? <Loader2 size={13} className="animate-spin" /> : null}
+                <span>{submittingDeploy ? 'Deploying...' : 'Confirm Deployment'}</span>
               </button>
             </div>
           </form>
