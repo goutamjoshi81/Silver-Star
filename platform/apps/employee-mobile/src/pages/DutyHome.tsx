@@ -19,6 +19,8 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
   const [assignedPatrols, setAssignedPatrols] = useState<any[]>([]);
   const [selectedSiteIndex, setSelectedSiteIndex] = useState<number>(0);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const [officerPunchToday, setOfficerPunchToday] = useState<any | null>(null);
+  const [punchingOfficer, setPunchingOfficer] = useState<boolean>(false);
 
   // GPS state
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>({ lat: 12.845214, lng: 77.660168 });
@@ -51,12 +53,14 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
     const targetEmpId = currentUser?.id || currentUser?.employeeId || currentUser?.employeeCode || 'SS-10001';
 
     try {
-      const [dutiesRes, empRes] = await Promise.all([
+      const [dutiesRes, empRes, todayPunch] = await Promise.all([
         api.getOfficerDuties(targetEmpId).catch(() => null),
         api.getEmployee(targetEmpId).catch(() => currentUser),
+        api.getTodayAttendance(targetEmpId).catch(() => null),
       ]);
 
       if (empRes) setEmp(empRes);
+      if (todayPunch) setOfficerPunchToday(todayPunch);
 
       if (dutiesRes) {
         setAssignedClients(dutiesRes.assignedClients || []);
@@ -71,6 +75,39 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       console.warn('Error loading officer duties:', err);
     } finally {
       setLoadingDuties(false);
+    }
+  };
+
+  const handleOfficerPunch = async (punchType: 'IN' | 'OUT') => {
+    if (punchingOfficer) return;
+    const targetEmpId = emp?.id || currentUser?.id || currentUser?.employeeId || currentUser?.employeeCode;
+    const targetEmpCode = emp?.employeeCode || currentUser?.employeeCode;
+    if (!targetEmpId && !targetEmpCode) return;
+
+    setPunchingOfficer(true);
+    try {
+      const res = await api.punchAttendance({
+        employeeId: targetEmpId,
+        employeeCode: targetEmpCode,
+        siteId: activeClientSite?.id,
+        latitude: userCoords?.lat,
+        longitude: userCoords?.lng,
+        punchType,
+        accuracy: gpsAccuracy || 8,
+      });
+      const updated = await api.getTodayAttendance(targetEmpId || targetEmpCode).catch(() => null);
+      if (updated) setOfficerPunchToday(updated);
+      setFeedbackToast(
+        punchType === 'IN'
+          ? `Officer duty checked in at ${res.time || 'now'} (GPS recorded)`
+          : `Officer duty checked out at ${res.time || 'now'}`
+      );
+      setTimeout(() => setFeedbackToast(null), 4000);
+    } catch (err: any) {
+      setFeedbackToast(`Check-${punchType.toLowerCase()} failed: ${err.message}`);
+      setTimeout(() => setFeedbackToast(null), 4000);
+    } finally {
+      setPunchingOfficer(false);
     }
   };
 
@@ -347,6 +384,46 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
             </button>
           </div>
         </div>
+
+        {/* Field Officer Self Attendance Strip */}
+        <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 text-cyan-100">
+            <Clock size={12} className="text-[#26BCEE]" />
+            {officerPunchToday?.hasPunchedIn ? (
+              <span>
+                My Duty: <strong className="text-emerald-300">In {officerPunchToday.punchIn}</strong>
+                {officerPunchToday.hasPunchedOut ? ` · Out ${officerPunchToday.punchOut}` : ''}
+              </span>
+            ) : (
+              <span>My Officer Attendance: <strong className="text-amber-200">Not Checked In</strong></span>
+            )}
+          </div>
+          {!officerPunchToday?.hasPunchedIn ? (
+            <button
+              type="button"
+              onClick={() => handleOfficerPunch('IN')}
+              disabled={punchingOfficer}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[10px] shadow-xs cursor-pointer flex items-center gap-1"
+            >
+              {punchingOfficer ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
+              <span>Check In</span>
+            </button>
+          ) : !officerPunchToday?.hasPunchedOut ? (
+            <button
+              type="button"
+              onClick={() => handleOfficerPunch('OUT')}
+              disabled={punchingOfficer}
+              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] shadow-xs cursor-pointer flex items-center gap-1"
+            >
+              {punchingOfficer ? <Loader2 size={11} className="animate-spin" /> : <Clock size={11} />}
+              <span>Check Out</span>
+            </button>
+          ) : (
+            <span className="px-2 py-0.5 rounded-lg bg-emerald-400/20 text-emerald-200 font-bold text-[10px] border border-emerald-400/30">
+              Shift Logged ✓
+            </span>
+          )}
+        </div>
       </div>
 
       {feedbackToast && (
@@ -437,7 +514,7 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
-                  {site.name}
+                  {site.clientName ? `${site.clientName} · ${site.name}` : site.name}
                 </button>
               ))}
             </div>
@@ -467,8 +544,8 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div>
-                <h5 className="font-extrabold text-xs text-gray-900">Deployed Guards & Housekeepers</h5>
-                <p className="text-[10px] text-gray-500">Physically verify physical presence at post</p>
+                <h5 className="font-extrabold text-xs text-gray-900">Deployed Staff Attendance Roster</h5>
+                <p className="text-[10px] text-gray-500">Field Officer marks daily staff attendance &amp; photo proof</p>
               </div>
               <button
                 type="button"

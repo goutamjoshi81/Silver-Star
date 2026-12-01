@@ -117,20 +117,51 @@ router.post('/login', async (req, res) => {
 
       if (!validEmpPass) return { invalidPassword: true };
 
-      // Identify Field Staff / Field Officers vs Headquarter Operations Managers
+      // Check whether this employee is a Field Officer / Supervisor / Manager (eligible for app access)
+      // Deployed site staff (Security Guards, Housekeepers, Technicians, Excel-imported staff) are NOT permanent staff and do NOT have app access.
+      const desigLower = (emp.desig_name || '').toLowerCase();
+      const [uaCheck, dutyCheck] = await Promise.all([
+        query(`SELECT id FROM user_accounts WHERE employee_id = $1 AND status = 'Active' LIMIT 1`, [emp.id]),
+        query(`
+          SELECT 1 FROM sites WHERE supervisor_id = $1
+          UNION ALL
+          SELECT 1 FROM client_inspection_assignments WHERE officer_id = $1 AND status != 'Cancelled'
+          UNION ALL
+          SELECT 1 FROM patrol_assignments WHERE (officer_id = $1 OR officer_id = $2) AND status != 'Cancelled'
+          LIMIT 1
+        `, [emp.id, emp.employee_code]),
+      ]);
+
+      const isDesignatedOfficer =
+        desigLower.includes('field') ||
+        desigLower.includes('officer') ||
+        desigLower.includes('supervisor') ||
+        desigLower.includes('inspector') ||
+        desigLower.includes('manager') ||
+        desigLower.includes('admin');
+
+      const hasAppAccess = isDesignatedOfficer || uaCheck.rows.length > 0 || dutyCheck.rows.length > 0;
+      if (!hasAppAccess) {
+        return {
+          noAppAccess: true,
+          employeeName: emp.name,
+          designation: emp.desig_name || 'Deployed Site Staff',
+        };
+      }
+
+      // Identify Field Officers vs Headquarter Operations Managers
       const isFieldOfficer =
-        (emp.desig_name || '').toLowerCase().includes('field') ||
-        (emp.desig_name || '').toLowerCase().includes('officer') ||
-        (emp.desig_name || '').toLowerCase().includes('guard') ||
-        (emp.desig_name || '').toLowerCase().includes('supervisor') ||
-        (emp.desig_name || '').toLowerCase().includes('housekeep') ||
-        (emp.desig_name || '').toLowerCase().includes('security') ||
+        desigLower.includes('field') ||
+        desigLower.includes('officer') ||
+        desigLower.includes('supervisor') ||
+        desigLower.includes('inspector') ||
+        dutyCheck.rows.length > 0 ||
         targetPersona === 'field';
 
       const isOpsRole =
         !isFieldOfficer &&
-        ((emp.desig_name || '').toLowerCase().includes('operations') ||
-          (emp.desig_name || '').toLowerCase().includes('manager') ||
+        (desigLower.includes('operations') ||
+          desigLower.includes('manager') ||
           targetPersona === 'operations');
 
       const resolvedPersona = isFieldOfficer ? 'field' : isOpsRole ? 'operations' : 'field';
@@ -138,7 +169,7 @@ router.post('/login', async (req, res) => {
         ? emp.desig_name || 'Field Officer'
         : isOpsRole
         ? 'Operations Employee'
-        : 'Field Employee';
+        : 'Field Officer';
 
       return {
         success: true,
@@ -237,6 +268,11 @@ router.post('/login', async (req, res) => {
         if (empAuth.invalidPassword) {
           return res.status(401).json({ error: 'Incorrect password. Please verify your credentials.' });
         }
+        if (empAuth.noAppAccess) {
+          return res.status(403).json({
+            error: 'Access Denied: Deployed site staff do not have mobile application access. Staff attendance is recorded on-site by your assigned Field Officer.',
+          });
+        }
         return res.json(empAuth);
       }
       // Check if they tried to log in as client or ops user
@@ -269,6 +305,11 @@ router.post('/login', async (req, res) => {
         if (empAuth.invalidPassword) {
           return res.status(401).json({ error: 'Incorrect password.' });
         }
+        if (empAuth.noAppAccess) {
+          return res.status(403).json({
+            error: 'Access Denied: Deployed site staff do not have mobile application access.',
+          });
+        }
         return res.json(empAuth);
       }
       const clientCheck = await verifyClient();
@@ -285,6 +326,9 @@ router.post('/login', async (req, res) => {
     if (userAuth && !userAuth.invalidPassword) return res.json(userAuth);
 
     const empAuth = await verifyEmployee();
+    if (empAuth && empAuth.noAppAccess) {
+      return res.status(403).json({ error: 'Access Denied: Deployed site staff do not have mobile application access.' });
+    }
     if (empAuth && !empAuth.invalidPassword) return res.json(empAuth);
 
     const clientAuth = await verifyClient();

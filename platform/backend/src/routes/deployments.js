@@ -256,20 +256,27 @@ router.post('/bulk-excel', async (req, res) => {
       return res.status(400).json({ error: `Client ${clientId} does not exist` });
     }
 
-    // If Field Officer provided, assign officer to this site
+    // If Field Officer provided, enforce ONLY 1 Field Officer per client (1 officer can handle multiple clients)
     if (officerId) {
-      // Resolve officer ID if employee code was passed
       const officerRes = await query('SELECT id, name, employee_code FROM employees WHERE id = $1 OR employee_code = $1', [officerId]);
       const validOfficerId = officerRes.rows.length > 0 ? officerRes.rows[0].id : officerId;
 
-      await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [validOfficerId, siteId]);
+      // Cancel any other field officer's active assignment for this client so only 1 officer is assigned per client
+      await query(`
+        UPDATE client_inspection_assignments
+        SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
+        WHERE client_id = $1 AND officer_id != $2 AND status != 'Cancelled'
+      `, [clientId, validOfficerId]);
+
+      // Assign this single field officer across this client's sites
+      await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE client_id = $2', [validOfficerId, clientId]);
 
       const ciaId = `CIA_${siteId}_${validOfficerId}`.slice(0, 50);
       await query(`
         INSERT INTO client_inspection_assignments (id, officer_id, client_id, site_id, assigned_date, status, notes)
-        VALUES ($1, $2, $3, $4, CURRENT_DATE, 'Pending', 'Field Inspection and physical roll-call of deployed guards/housekeepers')
+        VALUES ($1, $2, $3, $4, CURRENT_DATE, 'Active', 'Field Inspection and physical roll-call of deployed guards/housekeepers')
         ON CONFLICT (officer_id, site_id, assigned_date)
-        DO UPDATE SET client_id = EXCLUDED.client_id, updated_at = CURRENT_TIMESTAMP
+        DO UPDATE SET client_id = EXCLUDED.client_id, status = 'Active', updated_at = CURRENT_TIMESTAMP
       `, [ciaId, validOfficerId, clientId, siteId]);
     }
 
@@ -364,7 +371,7 @@ router.post('/bulk-excel', async (req, res) => {
   }
 });
 
-// POST /assign-officer: Assign Field Officer to a Client Site
+// POST /assign-officer: Assign Field Officer to a Client (1 Field Officer per client; 1 officer can handle multiple clients)
 router.post('/assign-officer', async (req, res) => {
   try {
     const { officerId, clientId, siteId, shift, notes } = req.body;
@@ -374,23 +381,35 @@ router.post('/assign-officer', async (req, res) => {
 
     // Resolve officer
     const officerRes = await query('SELECT id, name, employee_code FROM employees WHERE id = $1 OR employee_code = $1', [officerId]);
-    const validOfficerId = officerRes.rows.length > 0 ? officerRes.rows[0].id : officerId;
-    const officerName = officerRes.rows[0]?.name || 'Field Officer';
+    if (officerRes.rows.length === 0) {
+      return res.status(404).json({ error: `Field Officer ${officerId} not found` });
+    }
+    const validOfficerId = officerRes.rows[0].id;
+    const officerName = officerRes.rows[0].name || 'Field Officer';
 
-    await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [validOfficerId, siteId]);
+    // Cancel any previous Field Officer assignments for this client so only 1 officer handles this client
+    await query(`
+      UPDATE client_inspection_assignments
+      SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
+      WHERE client_id = $1 AND officer_id != $2 AND status != 'Cancelled'
+    `, [clientId, validOfficerId]);
+
+    // Set this single Field Officer as supervisor across all sites of this client
+    await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE client_id = $2', [validOfficerId, clientId]);
 
     const ciaId = `CIA_${siteId}_${validOfficerId}`.slice(0, 50);
     await query(`
       INSERT INTO client_inspection_assignments (id, officer_id, client_id, site_id, assigned_date, shift, notes, status)
-      VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, $6, 'Pending')
+      VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, $6, 'Active')
       ON CONFLICT (officer_id, site_id, assigned_date) 
-      DO UPDATE SET notes = EXCLUDED.notes, shift = EXCLUDED.shift, updated_at = CURRENT_TIMESTAMP
+      DO UPDATE SET client_id = EXCLUDED.client_id, notes = EXCLUDED.notes, shift = EXCLUDED.shift, status = 'Active', updated_at = CURRENT_TIMESTAMP
     `, [ciaId, validOfficerId, clientId, siteId, shift || 'Day Shift (06:00 - 14:00)', notes || 'Field inspection & roll call']);
 
     res.json({
       success: true,
-      message: `Successfully assigned ${officerName} to client site.`,
+      message: `Assigned ${officerName} as the sole Field Officer for this client.`,
       officerId: validOfficerId,
+      officerName,
       siteId,
       clientId,
     });

@@ -206,6 +206,11 @@ export const api = {
     }),
   getDeployedStaff: (siteId: string) =>
     request<any[]>(`/sites/${siteId}/deployed-staff`),
+  updateSiteStrength: (siteId: string, sanctionedStrength: number) =>
+    request<{ success: boolean; id: string; name: string; clientId: string; sanctionedStrength: number }>(
+      `/sites/${siteId}/sanctioned-strength`,
+      { method: 'PUT', body: JSON.stringify({ sanctionedStrength }) }
+    ),
   updateGeofence: (siteId: string, data: { latitude: number; longitude: number; geofenceRadius: number; siteType?: string; isEmergency?: boolean; emergencyNotes?: string; validUntil?: string }) =>
     request<any>(`/sites/${siteId}/geofence`, { method: 'PUT', body: JSON.stringify(data) }),
 

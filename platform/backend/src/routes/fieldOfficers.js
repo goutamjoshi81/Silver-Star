@@ -242,8 +242,14 @@ router.post('/appoint', async (req, res) => {
     const siteName = siteCheck.rows[0].name;
     const clientName = clientCheck.rows[0].name;
 
-    // 1. Update site's supervisor_id
-    await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [resolvedOfficerId, siteId]);
+    // 1. Enforce 1 Field Officer per client: cancel other officers' assignments for this client & set supervisor_id across client sites
+    await query(`
+      UPDATE client_inspection_assignments
+      SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
+      WHERE client_id = $1 AND officer_id != $2 AND status != 'Cancelled'
+    `, [clientId, resolvedOfficerId]);
+
+    await query('UPDATE sites SET supervisor_id = $1, updated_at = CURRENT_TIMESTAMP WHERE client_id = $2', [resolvedOfficerId, clientId]);
 
     // 2. Insert or update appointment in client_inspection_assignments
     const appointmentId = `CIA_${siteId}_${resolvedOfficerId}`.slice(0, 50);

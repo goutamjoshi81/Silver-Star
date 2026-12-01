@@ -16,6 +16,7 @@ import {
   MapPin,
   Smartphone,
   ShieldCheck,
+  Shield,
   Filter,
   UserX,
   Sparkles,
@@ -31,6 +32,7 @@ export default function AttendanceMonitor() {
   }
 
   // Filters & Controls
+  const [activeTab, setActiveTab] = useState<'staff' | 'field_officers'>('staff')
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr())
   const [selectedClientId, setSelectedClientId] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -127,12 +129,45 @@ export default function AttendanceMonitor() {
     })
   }, [records, statusFilter, sourceFilter, searchQuery, sortBy])
 
-  // Computed KPIs
-  const totalStaff = records.length
-  const presentCount = records.filter(r => r.status === 'Present').length
-  const absentCount = records.filter(r => r.status === 'Absent').length
-  const lateCount = records.filter(r => r.status === 'Late').length
-  const excelUploadCount = records.filter(r => r.punchType === 'Excel Upload').length
+  // Split filtered records between Staff Attendance & Field Officers Attendance
+  const staffRecordsAll = useMemo(() => records.filter(r => !r.isFieldOfficer), [records])
+  const officerRecordsAll = useMemo(() => records.filter(r => !!r.isFieldOfficer), [records])
+
+  const tabFilteredRecords = useMemo(() => {
+    return filteredRecords.filter(rec => (activeTab === 'field_officers' ? !!rec.isFieldOfficer : !rec.isFieldOfficer))
+  }, [filteredRecords, activeTab])
+
+  const groupedStaffByClient = useMemo(() => {
+    const map = new Map<string, { clientName: string; clientId: string; items: any[]; present: number; absent: number; late: number }>()
+    tabFilteredRecords.forEach(rec => {
+      const cName = rec.clientName || 'Unassigned Client'
+      const cId = rec.clientId || ''
+      const key = `${cName}__${cId}`
+      if (!map.has(key)) {
+        map.set(key, { clientName: cName, clientId: cId, items: [], present: 0, absent: 0, late: 0 })
+      }
+      const g = map.get(key)!
+      g.items.push(rec)
+      if (rec.status === 'Present') g.present += 1
+      else if (rec.status === 'Late') g.late += 1
+      else g.absent += 1
+    })
+    const groups = Array.from(map.values())
+    groups.sort((a, b) =>
+      sortBy === 'client_desc'
+        ? b.clientName.localeCompare(a.clientName)
+        : a.clientName.localeCompare(b.clientName)
+    )
+    return groups
+  }, [tabFilteredRecords, sortBy])
+
+  // Computed KPIs for Active Tab
+  const activePool = activeTab === 'field_officers' ? officerRecordsAll : staffRecordsAll
+  const totalStaff = activePool.length
+  const presentCount = activePool.filter(r => r.status === 'Present').length
+  const absentCount = activePool.filter(r => r.status === 'Absent').length
+  const lateCount = activePool.filter(r => r.status === 'Late').length
+  const excelUploadCount = activePool.filter(r => r.punchType === 'Excel Upload' || r.punchType === 'Field Officer Muster').length
   const presentRate = totalStaff > 0 ? Math.round((presentCount / totalStaff) * 100) : 0
 
   // Quick Date Helpers
@@ -142,39 +177,41 @@ export default function AttendanceMonitor() {
 
   // Corporate Export Handlers
   const handleExport = (format: 'PDF' | 'Excel') => {
+    const scopeLabel = activeTab === 'field_officers' ? 'Field Officers' : 'Deployed Staff'
     const title = isAllDates
-      ? 'Historical Facility Staff Attendance Muster'
-      : `Daily Attendance Muster Roll (${selectedDate})`
+      ? `Historical ${scopeLabel} Attendance Report`
+      : `Daily ${scopeLabel} Attendance Report (${selectedDate})`
     const clientName = selectedClientId === 'All'
       ? 'All Enterprise Corporate Clients'
       : clients.find(c => c.id === selectedClientId)?.name || 'Corporate Facility'
 
     const exportOptions = {
       title,
-      subtitle: `Certified operational muster report for ${clientName}`,
-      category: 'OPERATIONS ATTENDANCE AUDIT',
+      subtitle: `Certified ${scopeLabel.toLowerCase()} attendance audit for ${clientName}`,
+      category: activeTab === 'field_officers' ? 'FIELD OFFICER ATTENDANCE' : 'CLIENT-WISE STAFF ATTENDANCE',
       kpis: [
-        { label: 'Total Tracked Staff', value: totalStaff },
-        { label: 'Present Today', value: `${presentCount} (${presentRate}%)` },
-        { label: 'Absent Staff', value: absentCount },
+        { label: activeTab === 'field_officers' ? 'Total Field Officers' : 'Total Tracked Staff', value: totalStaff },
+        { label: 'Present', value: `${presentCount} (${presentRate}%)` },
+        { label: 'Absent', value: absentCount },
         { label: 'Late Arrivals', value: lateCount },
-        { label: 'Excel Uploads', value: excelUploadCount },
+        { label: 'Muster / Excel Logged', value: excelUploadCount },
       ],
       columns: [
         { header: 'Sl No', key: 'sl_no', align: 'center' as const },
-        { header: 'Staff Code', key: 'employeeCode', align: 'center' as const },
-        { header: 'Employee Name', key: 'employeeName' },
+        { header: 'Emp Code', key: 'employeeCode', align: 'center' as const },
+        { header: 'Name', key: 'employeeName' },
         { header: 'Corporate Client', key: 'clientName' },
         { header: 'Work Location / Site', key: 'siteName' },
         { header: 'Date', key: 'date', align: 'center' as const },
         { header: 'Punch In', key: 'punchIn', align: 'center' as const, format: (v: any) => v || '—' },
         { header: 'Punch Out', key: 'punchOut', align: 'center' as const, format: (v: any) => v || '—' },
+        { header: 'Marked By', key: 'markedByOfficerName', align: 'center' as const, format: (v: any) => v || 'Direct / System' },
         { header: 'Source', key: 'punchType', align: 'center' as const },
-        { header: 'GPS Verification', key: 'gpsVerified', align: 'center' as const, format: (v: any) => v ? 'Geo-Verified' : 'Unverified' },
+        { header: 'GPS Verification', key: 'gpsVerified', align: 'center' as const, format: (v: any) => v ? 'Geo-Verified' : 'Standard' },
         { header: 'Status', key: 'status', align: 'center' as const },
       ],
-      data: filteredRecords,
-      filename: `SilverStar_Attendance_${selectedDate}_${selectedClientId}`,
+      data: tabFilteredRecords,
+      filename: `SilverStar_${activeTab === 'field_officers' ? 'FieldOfficers' : 'Staff'}_Attendance_${selectedDate}_${selectedClientId}`,
     }
 
     if (format === 'Excel') {
@@ -231,6 +268,59 @@ export default function AttendanceMonitor() {
             <span>Export PDF</span>
           </button>
         </div>
+      </div>
+
+      {/* Attendance Category Switcher (Staff by Client vs Field Officers) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('staff')}
+          className={`flex items-center justify-between p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+            activeTab === 'staff'
+              ? 'bg-[#202B75] text-white border-[#202B75] shadow-md'
+              : 'bg-white text-gray-800 border-gray-200 hover:border-[#202B75]/40'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${activeTab === 'staff' ? 'bg-white/15 text-white' : 'bg-blue-50 text-[#202B75]'}`}>
+              <Building2 size={20} />
+            </div>
+            <div>
+              <p className="text-sm font-bold">Staff Attendance (By Client)</p>
+              <p className={`text-[11px] ${activeTab === 'staff' ? 'text-blue-100' : 'text-gray-500'}`}>
+                Site staff attendance taken by Field Officers, grouped by client
+              </p>
+            </div>
+          </div>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${activeTab === 'staff' ? 'bg-white text-[#202B75]' : 'bg-gray-100 text-gray-700'}`}>
+            {staffRecordsAll.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('field_officers')}
+          className={`flex items-center justify-between p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+            activeTab === 'field_officers'
+              ? 'bg-indigo-700 text-white border-indigo-700 shadow-md'
+              : 'bg-white text-gray-800 border-gray-200 hover:border-indigo-400'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${activeTab === 'field_officers' ? 'bg-white/15 text-white' : 'bg-indigo-50 text-indigo-700'}`}>
+              <Shield size={20} />
+            </div>
+            <div>
+              <p className="text-sm font-bold">Field Officers Attendance</p>
+              <p className={`text-[11px] ${activeTab === 'field_officers' ? 'text-indigo-100' : 'text-gray-500'}`}>
+                Dedicated Field Officer GPS check-ins &amp; client inspection activity
+              </p>
+            </div>
+          </div>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${activeTab === 'field_officers' ? 'bg-white text-indigo-700' : 'bg-gray-100 text-gray-700'}`}>
+            {officerRecordsAll.length}
+          </span>
+        </button>
       </div>
 
       {/* KPI Stats Cards */}
@@ -443,118 +533,256 @@ export default function AttendanceMonitor() {
         </div>
       </div>
 
-      {/* Main Attendance Records Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="py-16 text-center space-y-2">
-            <RefreshCw className="w-7 h-7 text-blue-600 animate-spin mx-auto" />
-            <p className="text-xs font-medium text-gray-500">Loading verified attendance & Excel rosters...</p>
+      {/* Main Attendance Records Section */}
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm py-16 text-center space-y-2">
+          <RefreshCw className="w-7 h-7 text-blue-600 animate-spin mx-auto" />
+          <p className="text-xs font-medium text-gray-500">Loading verified attendance &amp; client rosters...</p>
+        </div>
+      ) : tabFilteredRecords.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm py-16 text-center space-y-3">
+          <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto text-gray-400">
+            <UserX className="w-6 h-6" />
           </div>
-        ) : filteredRecords.length === 0 ? (
-          <div className="py-16 text-center space-y-3">
-            <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto text-gray-400">
-              <UserX className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-gray-800">No attendance records found</p>
-              <p className="text-xs text-gray-500 max-w-sm mx-auto mt-0.5">
-                No staff punches or Excel rosters recorded for the selected date ({selectedDate}) and client filter.
-              </p>
-            </div>
-            <div className="pt-1">
-              <button
-                onClick={() => {
-                  setSelectedDate('all')
-                  setSelectedClientId('All')
-                  setSearchQuery('')
-                  setStatusFilter('all')
-                  setSourceFilter('all')
-                }}
-                className="text-xs font-semibold text-[#202B75] bg-blue-50 px-3.5 py-1.5 rounded-lg hover:bg-blue-100 transition-colors"
-              >
-                Reset All Filters
-              </button>
-            </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-800">
+              No {activeTab === 'field_officers' ? 'Field Officer' : 'Staff'} attendance records found
+            </p>
+            <p className="text-xs text-gray-500 max-w-sm mx-auto mt-0.5">
+              No records found for date ({selectedDate}) and selected client filter.
+            </p>
           </div>
-        ) : (
+          <div className="pt-1">
+            <button
+              onClick={() => {
+                setSelectedDate('all')
+                setSelectedClientId('All')
+                setSearchQuery('')
+                setStatusFilter('all')
+                setSourceFilter('all')
+              }}
+              className="text-xs font-semibold text-[#202B75] bg-blue-50 px-3.5 py-1.5 rounded-lg hover:bg-blue-100 transition-colors"
+            >
+              Reset All Filters
+            </button>
+          </div>
+        </div>
+      ) : activeTab === 'staff' ? (
+        <div className="space-y-4">
+          {groupedStaffByClient.map(group => (
+            <div key={`${group.clientName}_${group.clientId}`} className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 bg-gradient-to-r from-[#202B75]/5 via-slate-50 to-white border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#202B75] text-white flex items-center justify-center shrink-0">
+                    <Building2 size={17} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-[#202B75]">{group.clientName}</h3>
+                      {group.clientId && (
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-blue-50 text-[#202B75] border border-blue-200 rounded">
+                          {group.clientId}
+                        </span>
+                      )}
+                      <span className="text-[11px] font-semibold text-gray-500">
+                        ({group.items.length} Staff)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] font-bold flex-wrap">
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {group.present} Present
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200">
+                    {group.absent} Absent
+                  </span>
+                  {group.late > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                      {group.late} Late
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-gray-50/90 text-gray-500 border-b border-gray-100 uppercase tracking-wider text-[10px] font-semibold">
+                    <tr>
+                      <th className="py-2.5 px-4">Deployed Staff</th>
+                      <th className="py-2.5 px-4">Site Location</th>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Muster / In</th>
+                      <th className="py-2.5 px-3">Taken By / Source</th>
+                      <th className="py-2.5 px-3">GPS / Geofence</th>
+                      <th className="py-2.5 px-4 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {group.items.map(rec => {
+                      const isExcel = rec.punchType === 'Excel Upload'
+                      const isOfficerMuster = rec.punchType === 'Field Officer Muster'
+                      const isPresent = rec.status === 'Present'
+                      const isLate = rec.status === 'Late'
+
+                      return (
+                        <tr key={rec.id} className="hover:bg-blue-50/20 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shrink-0 overflow-hidden shadow-xs">
+                                {rec.employeePhoto ? (
+                                  <img src={rec.employeePhoto} alt={rec.employeeName} className="w-full h-full object-cover" />
+                                ) : (
+                                  (rec.employeeName || 'S').charAt(0).toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-gray-900 text-xs">{rec.employeeName || 'Staff Member'}</p>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
+                                  <span className="font-mono bg-gray-100 text-gray-700 px-1 rounded text-[10px]">
+                                    {rec.employeeCode || rec.employeeId}
+                                  </span>
+                                  <span>•</span>
+                                  <span>{rec.designationName || 'Security Guard'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="text-xs font-medium text-gray-700 flex items-center gap-1">
+                              <MapPin size={11} className="text-gray-400" />
+                              {rec.siteName || 'Main Campus / Facility'}
+                            </p>
+                          </td>
+                          <td className="py-3 px-3 font-mono text-gray-600 whitespace-nowrap text-[11px]">
+                            {rec.date}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {rec.punchIn ? (
+                              <span className="font-mono font-semibold text-gray-800 bg-gray-100/80 px-1.5 py-0.5 rounded text-[11px]">
+                                {rec.punchIn}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300 font-mono">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {isOfficerMuster ? (
+                              <div className="space-y-0.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  <Shield size={10} className="text-indigo-600" />
+                                  Field Officer
+                                </span>
+                                {rec.markedByOfficerName && (
+                                  <p className="text-[10px] text-gray-500 font-medium pl-1">
+                                    By: {rec.markedByOfficerName} {rec.markedByOfficerCode ? `(${rec.markedByOfficerCode})` : ''}
+                                  </p>
+                                )}
+                              </div>
+                            ) : isExcel ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+                                <FileSpreadsheet size={10} className="text-teal-600" />
+                                Excel Upload
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                Pending Officer Muster
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {rec.gpsVerified ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                                <ShieldCheck size={11} className="text-emerald-500" />
+                                Geo-Verified
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+                                Standard
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                isPresent
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : isLate
+                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  : 'bg-red-50 text-red-600 border border-red-200'
+                              }`}
+                            >
+                              {isPresent && <CheckCircle2 size={12} className="text-emerald-600" />}
+                              {isLate && <AlertCircle size={12} className="text-amber-600" />}
+                              {!isPresent && !isLate && <XCircle size={12} className="text-red-500" />}
+                              {rec.status}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-gray-50/90 text-gray-500 border-b border-gray-100 uppercase tracking-wider text-[10px] font-semibold">
+              <thead className="bg-indigo-50/70 text-indigo-900 border-b border-indigo-100 uppercase tracking-wider text-[10px] font-semibold">
                 <tr>
-                  <th className="py-3 px-4">Staff / Employee</th>
-                  <th className="py-3 px-4">
-                    <button
-                      onClick={() => setSortBy(sortBy === 'client_asc' ? 'client_desc' : 'client_asc')}
-                      className="inline-flex items-center gap-1 font-semibold uppercase text-gray-600 hover:text-[#202B75]"
-                    >
-                      <Building2 size={12} className="text-blue-600" />
-                      <span>Corporate Client & Site</span>
-                      <ArrowUpDown size={11} className="text-gray-400" />
-                    </button>
-                  </th>
+                  <th className="py-3 px-4">Field Officer</th>
+                  <th className="py-3 px-4">Assigned Corporate Client &amp; Site</th>
                   <th className="py-3 px-3">Date</th>
-                  <th className="py-3 px-3">Punch In</th>
-                  <th className="py-3 px-3">Punch Out</th>
-                  <th className="py-3 px-3">Roster Source</th>
+                  <th className="py-3 px-3">Check In</th>
+                  <th className="py-3 px-3">Check Out</th>
+                  <th className="py-3 px-3">Source</th>
                   <th className="py-3 px-3">GPS / Geofence</th>
                   <th className="py-3 px-4 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filteredRecords.map(rec => {
-                  const isExcel = rec.punchType === 'Excel Upload'
+                {tabFilteredRecords.map(rec => {
                   const isPresent = rec.status === 'Present'
                   const isLate = rec.status === 'Late'
-
                   return (
-                    <tr key={rec.id} className="hover:bg-blue-50/20 transition-colors">
-                      {/* Employee details */}
+                    <tr key={rec.id} className="hover:bg-indigo-50/20 transition-colors">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shrink-0 overflow-hidden shadow-xs">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center text-white font-bold text-xs shrink-0 overflow-hidden shadow-xs">
                             {rec.employeePhoto ? (
                               <img src={rec.employeePhoto} alt={rec.employeeName} className="w-full h-full object-cover" />
                             ) : (
-                              (rec.employeeName || 'S').charAt(0).toUpperCase()
+                              (rec.employeeName || 'F').charAt(0).toUpperCase()
                             )}
                           </div>
                           <div>
-                            <p className="font-semibold text-gray-900 text-xs flex items-center gap-1.5">
-                              {rec.employeeName || 'Staff Member'}
-                            </p>
+                            <p className="font-semibold text-gray-900 text-xs">{rec.employeeName || 'Field Officer'}</p>
                             <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
-                              <span className="font-mono bg-gray-100 text-gray-700 px-1 rounded text-[10px]">
+                              <span className="font-mono bg-indigo-50 text-indigo-700 px-1 rounded text-[10px]">
                                 {rec.employeeCode || rec.employeeId}
                               </span>
                               <span>•</span>
-                              <span>{rec.designationName || 'Security Guard'}</span>
+                              <span>{rec.designationName || 'Field Officer'}</span>
                             </div>
                           </div>
                         </div>
                       </td>
-
-                      {/* Corporate Client & Site */}
                       <td className="py-3 px-4">
                         <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#202B75]/10 text-[#202B75] border border-[#202B75]/20">
-                              <Building2 size={11} className="text-[#202B75]" />
-                              {rec.clientName || 'Unassigned Client'}
-                            </span>
-                          </div>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#202B75]/10 text-[#202B75] border border-[#202B75]/20">
+                            <Building2 size={11} className="text-[#202B75]" />
+                            {rec.clientName || 'Assigned Clients'}
+                          </span>
                           <p className="text-[11px] text-gray-500 flex items-center gap-1 pl-0.5">
                             <MapPin size={10} className="text-gray-400" />
-                            {rec.siteName || 'Main Campus / Facility'}
+                            {rec.siteName || 'Field Inspection Zone'}
                           </p>
                         </div>
                       </td>
-
-                      {/* Date */}
-                      <td className="py-3 px-3 font-mono text-gray-600 whitespace-nowrap text-[11px]">
-                        {rec.date}
-                      </td>
-
-                      {/* Punch In */}
+                      <td className="py-3 px-3 font-mono text-gray-600 whitespace-nowrap text-[11px]">{rec.date}</td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         {rec.punchIn ? (
                           <span className="font-mono font-semibold text-gray-800 bg-gray-100/80 px-1.5 py-0.5 rounded text-[11px]">
@@ -564,8 +792,6 @@ export default function AttendanceMonitor() {
                           <span className="text-gray-300 font-mono">—</span>
                         )}
                       </td>
-
-                      {/* Punch Out */}
                       <td className="py-3 px-3 whitespace-nowrap">
                         {rec.punchOut ? (
                           <span className="font-mono text-gray-700 bg-gray-100/80 px-1.5 py-0.5 rounded text-[11px]">
@@ -575,23 +801,12 @@ export default function AttendanceMonitor() {
                           <span className="text-gray-300 font-mono">—</span>
                         )}
                       </td>
-
-                      {/* Roster Source */}
                       <td className="py-3 px-3 whitespace-nowrap">
-                        {isExcel ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-                            <FileSpreadsheet size={10} className="text-teal-600" />
-                            Excel Upload
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            <Smartphone size={10} className="text-indigo-600" />
-                            Mobile GPS
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <Smartphone size={10} className="text-indigo-600" />
+                          {rec.punchType || 'Officer Mobile GPS'}
+                        </span>
                       </td>
-
-                      {/* GPS / Geofence */}
                       <td className="py-3 px-3 whitespace-nowrap">
                         {rec.gpsVerified ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
@@ -604,8 +819,6 @@ export default function AttendanceMonitor() {
                           </span>
                         )}
                       </td>
-
-                      {/* Status */}
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -628,30 +841,31 @@ export default function AttendanceMonitor() {
               </tbody>
             </table>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Table Footer Summary */}
-        <div className="bg-gray-50/70 border-t border-gray-100 px-4 py-2.5 flex items-center justify-between text-xs text-gray-500 flex-wrap gap-2">
-          <p>
-            Showing <span className="font-semibold text-gray-800">{filteredRecords.length}</span> of{' '}
-            <span className="font-semibold text-gray-800">{records.length}</span> staff records
-            {selectedDate !== 'all' ? ` for date ${selectedDate}` : ' across all history'}
-            {selectedClientId !== 'All' ? ` under selected client` : ''}
-          </p>
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {presentCount} Present
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-red-500" />
-              {absentCount} Absent
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-teal-500" />
-              {excelUploadCount} Excel Uploaded
-            </span>
-          </div>
+      {/* Footer Summary */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-4 py-3 flex items-center justify-between text-xs text-gray-500 flex-wrap gap-2">
+        <p>
+          Showing <span className="font-semibold text-gray-800">{tabFilteredRecords.length}</span> of{' '}
+          <span className="font-semibold text-gray-800">{activePool.length}</span>{' '}
+          {activeTab === 'field_officers' ? 'field officer' : 'staff'} records
+          {selectedDate !== 'all' ? ` for date ${selectedDate}` : ' across all history'}
+          {selectedClientId !== 'All' ? ` under selected client` : ''}
+        </p>
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            {presentCount} Present
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-red-500" />
+            {absentCount} Absent
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-teal-500" />
+            {excelUploadCount} Muster / Excel
+          </span>
         </div>
       </div>
     </div>

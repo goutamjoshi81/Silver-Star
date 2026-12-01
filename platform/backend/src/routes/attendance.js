@@ -31,13 +31,23 @@ router.get('/', async (req, res) => {
              COALESCE(s.name, 'Main Facility / Campus') as site_name, s.latitude as site_lat, s.longitude as site_lng, s.geofence_radius,
              COALESCE(a.client_id, s.client_id, e.deployed_client_id) as resolved_client_id,
              COALESCE(c.name, (SELECT name FROM clients WHERE id = COALESCE(a.client_id, s.client_id, e.deployed_client_id)), 'Corporate Client') as client_name,
-             dep.deployed_by
+             dep.deployed_by,
+             e_off.name as marked_by_officer_name, e_off.employee_code as marked_by_officer_code,
+             (
+               COALESCE(des.name, '') ILIKE '%Field%'
+               OR COALESCE(des.name, '') ILIKE '%Officer%'
+               OR COALESCE(des.name, '') ILIKE '%Supervisor%'
+               OR COALESCE(des.name, '') ILIKE '%Inspector%'
+               OR EXISTS (SELECT 1 FROM user_accounts ua WHERE ua.employee_id = e.id AND ua.status = 'Active')
+               OR EXISTS (SELECT 1 FROM sites sx WHERE sx.supervisor_id = e.id)
+             ) as is_field_officer
       FROM attendance a
       JOIN employees e ON a.employee_id = e.id
       LEFT JOIN departments d ON e.department_id = d.id
       LEFT JOIN designations des ON e.designation_id = des.id
       LEFT JOIN sites s ON (a.site_id = s.id OR (a.site_id IS NULL AND e.deployed_site_id = s.id))
       LEFT JOIN clients c ON c.id = COALESCE(a.client_id, s.client_id, e.deployed_client_id)
+      LEFT JOIN employees e_off ON a.marked_by_officer_id = e_off.id
       LEFT JOIN LATERAL (
         SELECT deployed_by 
         FROM deployments 
@@ -114,6 +124,7 @@ router.get('/', async (req, res) => {
         employeePhoto: r.employee_photo,
         departmentName: r.department_name,
         designationName: r.designation_name,
+        isFieldOfficer: Boolean(r.is_field_officer),
         siteId: r.site_id,
         siteName: r.site_name,
         clientId: r.resolved_client_id,
@@ -123,16 +134,20 @@ router.get('/', async (req, res) => {
         punchOut: r.punch_out ? r.punch_out.slice(0, 5) : null,
         status: r.status,
         gpsVerified: r.gps_verified,
-        punchType: isExcelUpload ? 'Excel Upload' : (r.punch_type || 'Mobile App'),
+        punchType: isExcelUpload ? 'Excel Upload' : (r.punch_type || 'Field Officer'),
         geofenceStatus: r.geofence_status || (isExcelUpload ? 'VERIFIED' : 'INSIDE'),
         punchInLatitude: r.punch_in_latitude,
         punchInLongitude: r.punch_in_longitude,
         selfieUrl: r.selfie_url,
+        markedByOfficerId: r.marked_by_officer_id || null,
+        markedByOfficerName: r.marked_by_officer_name || null,
+        markedByOfficerCode: r.marked_by_officer_code || null,
+        musterPhotoUrl: r.muster_photo_url || null,
       };
     });
 
     // If a specific date is requested (e.g. today) and includeDeployed is not disabled:
-    // include active deployed staff who have not yet punched as 'Absent'
+    // include active deployed staff who have not yet been marked as 'Absent'
     if (date && date !== 'all' && date !== 'ALL' && includeDeployed !== 'false') {
       const targetDateStr = date === 'today' ? new Date().toISOString().split('T')[0] : date;
       const attendedEmpIds = new Set(attendanceList.map(a => a.employeeId));
@@ -141,13 +156,23 @@ router.get('/', async (req, res) => {
                e.name as employee_name, e.employee_code, e.photo as employee_photo,
                d.name as department_name, des.name as designation_name,
                COALESCE(s.name, 'Main Facility / Campus') as site_name,
-               COALESCE(c.name, 'Corporate Client') as client_name
+               COALESCE(c.name, 'Corporate Client') as client_name,
+               s.supervisor_id, sup.name as supervisor_name, sup.employee_code as supervisor_code,
+               (
+                 COALESCE(des.name, '') ILIKE '%Field%'
+                 OR COALESCE(des.name, '') ILIKE '%Officer%'
+                 OR COALESCE(des.name, '') ILIKE '%Supervisor%'
+                 OR COALESCE(des.name, '') ILIKE '%Inspector%'
+                 OR EXISTS (SELECT 1 FROM user_accounts ua WHERE ua.employee_id = e.id AND ua.status = 'Active')
+                 OR EXISTS (SELECT 1 FROM sites sx WHERE sx.supervisor_id = e.id)
+               ) as is_field_officer
         FROM deployments dep
         JOIN employees e ON dep.employee_id = e.id
         LEFT JOIN departments d ON e.department_id = d.id
         LEFT JOIN designations des ON e.designation_id = des.id
         LEFT JOIN sites s ON dep.site_id = s.id
         LEFT JOIN clients c ON dep.client_id = c.id
+        LEFT JOIN employees sup ON s.supervisor_id = sup.id
         WHERE dep.status = 'Active'
       `;
       const depParams = [];
@@ -167,6 +192,7 @@ router.get('/', async (req, res) => {
       const depResult = await query(depSql, depParams);
       for (const dep of depResult.rows) {
         if (!attendedEmpIds.has(dep.employee_id)) {
+          attendedEmpIds.add(dep.employee_id);
           const isExcel = dep.deployed_by === 'Ops Excel Import';
           attendanceList.push({
             id: `ABS_${dep.employee_id}_${targetDateStr}`,
@@ -176,6 +202,7 @@ router.get('/', async (req, res) => {
             employeePhoto: dep.employee_photo,
             departmentName: dep.department_name,
             designationName: dep.designation_name,
+            isFieldOfficer: Boolean(dep.is_field_officer),
             siteId: dep.site_id,
             siteName: dep.site_name,
             clientId: dep.client_id,
@@ -190,6 +217,76 @@ router.get('/', async (req, res) => {
             punchInLatitude: null,
             punchInLongitude: null,
             selfieUrl: null,
+            markedByOfficerId: dep.supervisor_id || null,
+            markedByOfficerName: dep.supervisor_name || null,
+            markedByOfficerCode: dep.supervisor_code || null,
+            musterPhotoUrl: null,
+          });
+        }
+      }
+
+      // Also include active Field Officers who have not punched in yet (unless filtered to specific client without assignment)
+      let foSql = `
+        SELECT DISTINCT ON (e.id) e.id as employee_id, e.name as employee_name, e.employee_code, e.photo as employee_photo,
+               d.name as department_name, COALESCE(des.name, 'Field Officer') as designation_name,
+               s.id as site_id, COALESCE(s.name, 'Multi-Site Patrol') as site_name,
+               c.id as client_id, COALESCE(c.name, 'Silver Star Operations') as client_name
+        FROM employees e
+        LEFT JOIN departments d ON e.department_id = d.id
+        LEFT JOIN designations des ON e.designation_id = des.id
+        LEFT JOIN sites s ON s.supervisor_id = e.id
+        LEFT JOIN clients c ON s.client_id = c.id
+        WHERE e.status = 'Active'
+          AND (
+            COALESCE(des.name, '') ILIKE '%Field%'
+            OR COALESCE(des.name, '') ILIKE '%Officer%'
+            OR COALESCE(des.name, '') ILIKE '%Supervisor%'
+            OR COALESCE(des.name, '') ILIKE '%Inspector%'
+            OR EXISTS (SELECT 1 FROM user_accounts ua WHERE ua.employee_id = e.id AND ua.status = 'Active')
+            OR EXISTS (SELECT 1 FROM sites sx WHERE sx.supervisor_id = e.id)
+          )
+      `;
+      const foParams = [];
+      if (clientId && clientId !== 'all') {
+        foParams.push(clientId);
+        foSql += ` AND (s.client_id = $${foParams.length} OR c.name ILIKE $${foParams.length})`;
+      }
+      if (search && search.trim()) {
+        foParams.push(`%${search.trim()}%`);
+        foSql += ` AND (e.name ILIKE $${foParams.length} OR e.employee_code ILIKE $${foParams.length} OR c.name ILIKE $${foParams.length})`;
+      }
+      foSql += ` ORDER BY e.id, s.name ASC`;
+      const foRes = await query(foSql, foParams);
+      for (const fo of foRes.rows) {
+        if (!attendedEmpIds.has(fo.employee_id)) {
+          attendedEmpIds.add(fo.employee_id);
+          attendanceList.push({
+            id: `ABS_FO_${fo.employee_id}_${targetDateStr}`,
+            employeeId: fo.employee_id,
+            employeeName: fo.employee_name,
+            employeeCode: fo.employee_code,
+            employeePhoto: fo.employee_photo,
+            departmentName: fo.department_name,
+            designationName: fo.designation_name,
+            isFieldOfficer: true,
+            siteId: fo.site_id || null,
+            siteName: fo.site_name,
+            clientId: fo.client_id || null,
+            clientName: fo.client_name,
+            date: targetDateStr,
+            punchIn: null,
+            punchOut: null,
+            status: 'Absent',
+            gpsVerified: false,
+            punchType: 'Field Officer',
+            geofenceStatus: 'NOT CHECKED IN',
+            punchInLatitude: null,
+            punchInLongitude: null,
+            selfieUrl: null,
+            markedByOfficerId: null,
+            markedByOfficerName: null,
+            markedByOfficerCode: null,
+            musterPhotoUrl: null,
           });
         }
       }
@@ -415,20 +512,30 @@ router.post('/field-muster', async (req, res) => {
     const today = new Date().toISOString().split('T')[0];
     const nowTime = new Date().toTimeString().split(' ')[0];
 
-    // 1. Verify Geofence distance
+    // Resolve officer ID cleanly
+    const offRes = await query('SELECT id FROM employees WHERE id = $1 OR employee_code = $1', [officerId]);
+    const resolvedOfficerId = offRes.rows.length > 0 ? offRes.rows[0].id : officerId;
+
+    // 1. Verify Geofence distance & resolve client_id
     let isGeofenceVerified = false;
     let distanceMeters = null;
     let siteName = 'Client Site';
+    let resolvedClientId = null;
     let geofenceRadius = 150;
 
-    if (siteId && latitude && longitude) {
-      const siteRes = await query('SELECT id, name, latitude, longitude, geofence_radius FROM sites WHERE id = $1', [siteId]);
+    if (siteId) {
+      const siteRes = await query('SELECT id, name, client_id, latitude, longitude, geofence_radius FROM sites WHERE id = $1', [siteId]);
       if (siteRes.rows.length > 0) {
         const site = siteRes.rows[0];
         siteName = site.name;
+        resolvedClientId = site.client_id || null;
         geofenceRadius = site.geofence_radius || 150;
-        distanceMeters = Math.round(calculateDistanceMeters(Number(latitude), Number(longitude), Number(site.latitude), Number(site.longitude)));
-        isGeofenceVerified = distanceMeters <= geofenceRadius;
+        if (latitude && longitude) {
+          distanceMeters = Math.round(calculateDistanceMeters(Number(latitude), Number(longitude), Number(site.latitude), Number(site.longitude)));
+          isGeofenceVerified = distanceMeters <= geofenceRadius;
+        } else {
+          isGeofenceVerified = true;
+        }
       }
     } else {
       isGeofenceVerified = true;
@@ -444,14 +551,15 @@ router.post('/field-muster', async (req, res) => {
     const auditId = `MUSTER_${Date.now().toString().slice(-6)}`;
     const { rows: auditRows } = await query(
       `INSERT INTO site_muster_audits (
-        id, officer_id, site_id, date, shift, total_sanctioned, total_present, total_absent,
+        id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
         muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       RETURNING *`,
       [
         auditId,
-        officerId,
+        resolvedOfficerId,
         siteId,
+        resolvedClientId,
         today,
         shift || 'Day Shift',
         totalSanctioned,
@@ -474,14 +582,17 @@ router.post('/field-muster', async (req, res) => {
       const attId = `ATT${Date.now().toString().slice(-6)}_${member.employeeId.slice(-4)}`;
       await query(
         `INSERT INTO attendance (
-          id, employee_id, site_id, date, punch_in, status, gps_verified, punch_type,
+          id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
           geofence_status, punch_in_latitude, punch_in_longitude, selfie_url,
           marked_by_officer_id, audit_id, muster_photo_url
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'IN', $8, $9, $10, $11, $12, $13, $14)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Field Officer Muster', $9, $10, $11, $12, $13, $14, $15)
         ON CONFLICT (employee_id, date) DO UPDATE SET
           site_id = EXCLUDED.site_id,
+          client_id = COALESCE(EXCLUDED.client_id, attendance.client_id),
           status = EXCLUDED.status,
+          punch_in = COALESCE(EXCLUDED.punch_in, attendance.punch_in),
           gps_verified = EXCLUDED.gps_verified,
+          punch_type = 'Field Officer Muster',
           marked_by_officer_id = EXCLUDED.marked_by_officer_id,
           audit_id = EXCLUDED.audit_id,
           muster_photo_url = EXCLUDED.muster_photo_url`,
@@ -489,6 +600,7 @@ router.post('/field-muster', async (req, res) => {
           attId,
           member.employeeId,
           siteId,
+          resolvedClientId,
           today,
           memberStatus === 'Absent' ? null : nowTime,
           memberStatus,
@@ -497,12 +609,40 @@ router.post('/field-muster', async (req, res) => {
           latitude || null,
           longitude || null,
           musterPhotoUrl || null,
-          officerId,
+          resolvedOfficerId,
           auditId,
           musterPhotoUrl || null,
         ]
       );
     }
+
+    // 5. Log Field Officer's own daily check-in attendance automatically if not already recorded today
+    const offAttId = `ATT_FO_${Date.now().toString().slice(-6)}_${resolvedOfficerId.slice(-4)}`.slice(0, 50);
+    await query(
+      `INSERT INTO attendance (
+        id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
+        geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, audit_id, muster_photo_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'Present', $7, 'Field Officer Check-In', $8, $9, $10, $11, $12, $13)
+      ON CONFLICT (employee_id, date) DO UPDATE SET
+        status = 'Present',
+        punch_in = COALESCE(attendance.punch_in, EXCLUDED.punch_in),
+        gps_verified = attendance.gps_verified OR EXCLUDED.gps_verified`,
+      [
+        offAttId,
+        resolvedOfficerId,
+        siteId,
+        resolvedClientId,
+        today,
+        nowTime,
+        isGeofenceVerified,
+        isGeofenceVerified ? 'INSIDE' : 'OUTSIDE',
+        latitude || null,
+        longitude || null,
+        musterPhotoUrl || null,
+        auditId,
+        musterPhotoUrl || null,
+      ]
+    );
 
     res.status(201).json({
       success: true,
@@ -599,39 +739,24 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       officerCode = empRes.rows[0].employee_code;
     }
 
-    // 1. Fetch Assigned Client Sites (both Inspecting Officer assignments AND active Staff Deployments)
+    // 1. Fetch Assigned Client Sites (strictly 1 Field Officer per client; excludes cancelled assignments)
     const sitesSql = `
       SELECT DISTINCT ON (s.id) s.*,
-             c.name as client_name, c.contact_person, c.phone as client_phone,
-             (s.supervisor_id = $1 OR cia.officer_id = $1) as is_officer,
-             (e_self.deployed_site_id = s.id OR dep_self.employee_id IS NOT NULL) as is_deployed,
-             sh.name as deployed_shift_name,
-             dep_self.start_date as deployed_start_date
+             c.name as client_name, c.contact_person, c.phone as client_phone
       FROM sites s
       JOIN clients c ON s.client_id = c.id
-      LEFT JOIN client_inspection_assignments cia ON s.id = cia.site_id AND cia.officer_id = $1
-      LEFT JOIN employees e_self ON e_self.id = $1 AND e_self.deployed_site_id = s.id AND e_self.status = 'Active'
-      LEFT JOIN LATERAL (
-        SELECT employee_id, shift_id, start_date
-        FROM deployments
-        WHERE site_id = s.id AND employee_id = $1 AND status = 'Active'
-        ORDER BY created_at DESC
-        LIMIT 1
-      ) dep_self ON true
-      LEFT JOIN shifts sh ON dep_self.shift_id = sh.id
+      LEFT JOIN client_inspection_assignments cia
+        ON s.id = cia.site_id AND cia.officer_id = $1 AND cia.status != 'Cancelled'
       WHERE s.supervisor_id = $1
-         OR cia.officer_id = $1
-         OR e_self.deployed_site_id = s.id
-         OR dep_self.employee_id IS NOT NULL
+         OR (cia.officer_id = $1 AND cia.status != 'Cancelled')
       ORDER BY s.id, s.name ASC
     `;
     const sitesRes = await query(sitesSql, [targetId]);
     sitesRes.rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
     const assignedClients = [];
-    let activeDeployment = null;
     for (const s of sitesRes.rows) {
-      // Get all actively deployed staff (guards/housekeepers) for this site (no duplicates)
+      // Get all actively deployed staff (guards/housekeepers) for this site (exclude other field officers if needed, no duplicates)
       const staffRes = await query(`
         SELECT e.id as "employeeId", e.employee_code as "employeeCode", e.name, e.photo, e.phone,
                COALESCE(des.name, 'Security Staff') as designation, 
@@ -657,13 +782,7 @@ router.get('/officer-duties/:officerId', async (req, res) => {
         [s.id]
       );
 
-      const assignmentType = s.is_officer && s.is_deployed
-        ? 'Officer & Deployed'
-        : s.is_officer
-        ? 'Officer'
-        : 'Deployed';
-
-      const siteEntry = {
+      assignedClients.push({
         id: s.id,
         siteId: s.id,
         name: s.name,
@@ -677,20 +796,10 @@ router.get('/officer-duties/:officerId', async (req, res) => {
         isEmergency: Boolean(s.is_emergency),
         siteType: s.site_type || 'Permanent',
         sanctionedStrength: Number(s.sanctioned_strength || staffList.length),
-        assignmentType,
-        isOfficer: Boolean(s.is_officer),
-        isDeployed: Boolean(s.is_deployed),
-        shiftName: s.deployed_shift_name || null,
-        startDate: s.deployed_start_date ? toDateStr(s.deployed_start_date) : null,
         deployedStaff: staffList,
         todayAuditCompleted: todayAudit.rows.length > 0,
         todayAudit: todayAudit.rows[0] || null,
-      };
-
-      assignedClients.push(siteEntry);
-      if (s.is_deployed && !activeDeployment) {
-        activeDeployment = siteEntry;
-      }
+      });
     }
 
     // 2. Fetch Assigned Night Patrols
@@ -742,7 +851,6 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       officerId: targetId,
       officerName,
       officerCode,
-      activeDeployment,
       assignedClients,
       assignedPatrols,
       totalDutiesCount: assignedClients.length + assignedPatrols.length,

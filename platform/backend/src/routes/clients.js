@@ -385,5 +385,37 @@ router.put('/sites/:id/geofence', async (req, res) => {
   }
 });
 
+// PUT update required deployment staff (sanctioned_strength) for a site
+router.put('/sites/:id/sanctioned-strength', async (req, res) => {
+  try {
+    const strength = parseInt(req.body.sanctionedStrength, 10);
+    if (!Number.isFinite(strength) || strength < 1 || strength > 1000) {
+      return res.status(400).json({ error: 'sanctionedStrength must be a valid integer between 1 and 1000' });
+    }
+
+    const { rows } = await query(
+      `UPDATE sites
+       SET sanctioned_strength = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING *`,
+      [strength, req.params.id]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Site not found' });
+    }
+
+    res.json({
+      success: true,
+      id: rows[0].id,
+      name: rows[0].name,
+      clientId: rows[0].client_id,
+      sanctionedStrength: rows[0].sanctioned_strength,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
 

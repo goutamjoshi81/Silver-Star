@@ -5,7 +5,7 @@ import {
   UserCheck, UserX, UserPlus, Building2, MapPin, ArrowRight,
   CheckCircle2, X, AlertCircle, Phone, Search, Users, FileSpreadsheet,
   Download, UploadCloud, Shield, Check, Loader2, RefreshCw,
-  Camera, Eye, ZoomIn, ShieldCheck, Image as ImageIcon, Calendar, Clock, Sparkles, Maximize2
+  Camera, Eye, ZoomIn, ShieldCheck, Image as ImageIcon, Calendar, Clock, Sparkles, Maximize2, Edit2
 } from 'lucide-react'
 import { ClientSearchSelect, EmployeeSearchSelect, SiteSearchSelect } from '../components/SearchableSelect'
 
@@ -15,6 +15,11 @@ export default function Deployment() {
   const [sitesList, setSitesList] = useState<any[]>([])
   const [activeClientFilter, setActiveClientFilter] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedDateFilter, setSelectedDateFilter] = useState<string>('all')
+  const [activeDeploymentsList, setActiveDeploymentsList] = useState<any[]>([])
+  const [editingStrengthSiteId, setEditingStrengthSiteId] = useState<string | null>(null)
+  const [strengthDraft, setStrengthDraft] = useState<string>('')
+  const [savingStrength, setSavingStrength] = useState<boolean>(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -71,19 +76,27 @@ export default function Deployment() {
   const [photoSearchQuery, setPhotoSearchQuery] = useState<string>('')
   const [selectedFullPhoto, setSelectedFullPhoto] = useState<string | null>(null)
 
+  const getTodayStr = () => {
+    const d = new Date()
+    const tzOffset = d.getTimezoneOffset() * 60000
+    return new Date(d.getTime() - tzOffset).toISOString().split('T')[0]
+  }
+
   const loadData = async () => {
     setLoading(true)
     try {
-      const [emps, cls, sts, photos] = await Promise.all([
+      const [emps, cls, sts, photos, deps] = await Promise.all([
         api.getEmployees().catch(() => []),
         api.getClients().catch(() => CLIENTS),
         api.getSites().catch(() => SITES),
         api.getDeploymentPhotoEvidence().catch(() => []),
+        api.getDeployments({ status: 'Active' }).catch(() => []),
       ])
       if (emps && emps.length > 0) setEmployeesList(emps)
       if (cls && cls.length > 0) setClientsList(cls)
       if (sts && sts.length > 0) setSitesList(sts)
       if (Array.isArray(photos)) setPhotoEvidenceList(photos)
+      if (Array.isArray(deps)) setActiveDeploymentsList(deps)
     } catch (err) {
       console.error('Error loading deployment data:', err)
     } finally {
@@ -95,17 +108,28 @@ export default function Deployment() {
     loadData()
   }, [])
 
-  // Filter available Field Officers
+  // Filter available Field Officers (exclude deployed guards/housekeepers without officer role)
   const fieldOfficers = employeesList.filter(e => {
-    const des = DESIGNATIONS.find(d => d.id === e.designationId)?.name?.toLowerCase() || ''
-    const dept = DEPARTMENTS.find(d => d.id === e.departmentId)?.name?.toLowerCase() || ''
-    const code = (e.employeeCode || '').toLowerCase()
+    const des = (e.designationName || e.designation || DESIGNATIONS.find(d => d.id === e.designationId)?.name || '').toLowerCase()
+    const dept = (e.departmentName || e.department || DEPARTMENTS.find(d => d.id === e.departmentId)?.name || '').toLowerCase()
+    if (des.includes('guard') || des.includes('housekeep') || des.includes('cleaner') || des.includes('technician') || des.includes('helper') || des.includes('peon')) {
+      return false
+    }
     return (
       des.includes('officer') || des.includes('supervisor') || des.includes('inspector') ||
-      des.includes('lead') || des.includes('field') || code.startsWith('ss-100') ||
-      dept.includes('ops') || dept.includes('operations') || dept.includes('security')
+      des.includes('lead') || des.includes('field') || dept.includes('ops') || dept.includes('operations')
     )
   })
+
+  const deploymentByEmpId = useMemo(() => {
+    const map: Record<string, any> = {}
+    activeDeploymentsList.forEach(d => {
+      if (d.employeeId && !map[d.employeeId]) {
+        map[d.employeeId] = d
+      }
+    })
+    return map
+  }, [activeDeploymentsList])
 
   const deployed = employeesList.filter(e => e.deployedSiteId !== null)
   const undeployed = employeesList.filter(e => e.deployedSiteId === null)
@@ -285,18 +309,19 @@ export default function Deployment() {
         siteId: assignOfficerModal.siteId,
       })
 
-      // Update local sitesList
+      // Update local sitesList across all sites of this client (1 Field Officer per client)
       setSitesList(prev => prev.map(s => {
-        if (s.id === assignOfficerModal.siteId) {
+        if (s.clientId === assignOfficerModal.clientId || s.id === assignOfficerModal.siteId) {
           return { ...s, supervisorId: quickOfficerId }
         }
         return s
       }))
+      await loadData()
 
-      setToastMessage(res.message || '✓ Field Officer successfully assigned to client site.')
+      setToastMessage(res.message || '✓ Field Officer successfully assigned to client.')
       setAssignOfficerModal({ open: false, clientId: '', clientName: '', siteId: '', siteName: '' })
     } catch (err: any) {
-      setToastMessage(`✓ Field officer assigned (Local): ${err.message}`)
+      setToastMessage(`Error assigning Field Officer: ${err.message}`)
       setAssignOfficerModal({ open: false, clientId: '', clientName: '', siteId: '', siteName: '' })
     } finally {
       setAssigningOfficer(false)
@@ -360,6 +385,39 @@ export default function Deployment() {
     }
   }
 
+  const handleSaveSiteStrength = async (siteId: string) => {
+    if (savingStrength) return
+    const parsed = parseInt(strengthDraft, 10)
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 1000) {
+      setToastMessage('Required deployment strength must be between 1 and 1000.')
+      setTimeout(() => setToastMessage(null), 3500)
+      return
+    }
+    setSavingStrength(true)
+    try {
+      await api.updateSiteStrength(siteId, parsed)
+      await loadData()
+      setEditingStrengthSiteId(null)
+      setToastMessage(`✓ Required deployment staff updated to ${parsed}.`)
+    } catch (err: any) {
+      setToastMessage(`Error updating required staff: ${err.message}`)
+    } finally {
+      setSavingStrength(false)
+      setTimeout(() => setToastMessage(null), 3500)
+    }
+  }
+
+  const matchesDateFilter = (emp: any) => {
+    if (selectedDateFilter === 'all') return true
+    const dep = deploymentByEmpId[emp.id]
+    const rawDate = String(dep?.startDate || emp.deploymentStartDate || emp.createdAt || '').split('T')[0]
+    return rawDate === selectedDateFilter
+  }
+
+  const filteredPhotoEvidenceList = selectedDateFilter === 'all'
+    ? photoEvidenceList
+    : photoEvidenceList.filter((p: any) => String(p.date || p.capturedAt || '').split('T')[0] === selectedDateFilter)
+
   // Filter clients based on search query
   const activeClients = clientsList.length > 0 ? clientsList : CLIENTS
   const filteredClients = activeClients.filter(client => {
@@ -392,7 +450,7 @@ export default function Deployment() {
             title="View staff roll-call turnout photos uploaded by field officers"
           >
             <Eye size={14} className="text-purple-600" />
-            <span>View Field Officer Photos ({photoEvidenceList.length})</span>
+            <span>View Field Officer Photos ({filteredPhotoEvidenceList.length})</span>
           </button>
           <button
             onClick={handleDownloadSampleExcel}
@@ -443,7 +501,40 @@ export default function Deployment() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex items-center gap-2 w-full md:w-auto flex-wrap">
+          <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-xl px-2 py-1">
+            <Calendar size={13} className="text-[#202B75] shrink-0" />
+            <button
+              type="button"
+              onClick={() => setSelectedDateFilter('all')}
+              className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                selectedDateFilter === 'all'
+                  ? 'bg-[#202B75] text-white'
+                  : 'text-gray-600 hover:bg-gray-200/70'
+              }`}
+            >
+              All Dates
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedDateFilter(getTodayStr())}
+              className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                selectedDateFilter === getTodayStr()
+                  ? 'bg-[#202B75] text-white'
+                  : 'text-gray-600 hover:bg-gray-200/70'
+              }`}
+            >
+              Today
+            </button>
+            <input
+              type="date"
+              value={selectedDateFilter === 'all' ? '' : selectedDateFilter}
+              onChange={e => setSelectedDateFilter(e.target.value || 'all')}
+              className="bg-transparent text-[11px] font-semibold text-gray-700 focus:outline-none px-1 cursor-pointer"
+              title="Filter deployments and photo evidence by date"
+            />
+          </div>
+
           <span className="text-xs text-gray-500 font-bold uppercase whitespace-nowrap">Filter:</span>
           <div className="w-56">
             <ClientSearchSelect
@@ -485,7 +576,8 @@ export default function Deployment() {
             const clientSites = sitesList.filter(s => s.clientId === client.id)
             const fallbackSites = clientSites.length > 0 ? clientSites : SITES.filter(s => s.clientId === client.id)
             const clientEmployees = employeesList.filter(e =>
-              fallbackSites.some(s => s.id === e.deployedSiteId) || e.deployedClientId === client.id
+              (fallbackSites.some(s => s.id === e.deployedSiteId) || e.deployedClientId === client.id) &&
+              matchesDateFilter(e)
             )
             const totalSanctioned = fallbackSites.reduce((sum, s) => sum + (s.sanctionedStrength || 4), 0)
             const fillRate = totalSanctioned > 0 ? Math.round((clientEmployees.length / totalSanctioned) * 100) : 100
@@ -593,7 +685,8 @@ export default function Deployment() {
                 {/* SITES AND ROSTER UNDER THIS CLIENT */}
                 <div className="p-4 space-y-4">
                   {fallbackSites.map(site => {
-                    const siteEmps = employeesList.filter(e => e.deployedSiteId === site.id)
+                    const siteAllEmps = employeesList.filter(e => e.deployedSiteId === site.id)
+                    const siteEmps = siteAllEmps.filter(matchesDateFilter)
                     const siteSupervisor = employeesList.find(e => e.id === site.supervisorId || e.employeeCode === site.supervisorId)
 
                     return (
@@ -611,8 +704,54 @@ export default function Deployment() {
                             </span>
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-gray-600">
-                              Deployed Staff: <strong>{siteEmps.length}</strong> / {site.sanctionedStrength || 4}
+                            <span className="text-xs font-bold text-gray-600 flex items-center gap-1">
+                              Deployed Staff: <strong>{siteEmps.length}</strong>
+                              {selectedDateFilter !== 'all' && siteAllEmps.length !== siteEmps.length && (
+                                <span className="text-[10px] text-gray-400 font-normal">({siteAllEmps.length} total)</span>
+                              )}
+                              <span>/</span>
+                              {editingStrengthSiteId === site.id ? (
+                                <span className="inline-flex items-center gap-1 ml-1">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={1000}
+                                    value={strengthDraft}
+                                    onChange={e => setStrengthDraft(e.target.value)}
+                                    className="w-14 px-1.5 py-0.5 text-xs border border-[#202B75] rounded font-bold text-[#202B75]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveSiteStrength(site.id)}
+                                    disabled={savingStrength}
+                                    className="px-1.5 py-0.5 bg-[#202B75] text-white rounded text-[10px] font-bold hover:bg-[#19225e]"
+                                  >
+                                    {savingStrength ? '...' : 'Save'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingStrengthSiteId(null)}
+                                    className="px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] font-bold hover:bg-gray-200"
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1">
+                                  <strong>{site.sanctionedStrength || 4}</strong>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingStrengthSiteId(site.id)
+                                      setStrengthDraft(String(site.sanctionedStrength || 4))
+                                    }}
+                                    className="p-0.5 text-gray-400 hover:text-[#202B75] transition-colors"
+                                    title="Edit required deployment staff"
+                                  >
+                                    <Edit2 size={11} />
+                                  </button>
+                                </span>
+                              )}
                             </span>
                             <button
                               onClick={() => handleOpenPhotoEvidenceModal(client.id, client.name, site.id, site.name)}
@@ -938,9 +1077,9 @@ export default function Deployment() {
 
               <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-[11px] text-indigo-800 space-y-1">
                 <p className="font-bold flex items-center gap-1">
-                  <CheckCircle2 size={13} className="text-indigo-600" /> Mobile Sync Guarantee:
+                  <CheckCircle2 size={13} className="text-indigo-600" /> 1 Field Officer Per Client Rule:
                 </p>
-                <p>When assigned, this client site and its deployed staff roster will immediately appear on this officer's mobile application for physical roll-call audits.</p>
+                <p>Only 1 Field Officer is assigned per corporate client (assigning a new officer replaces the previous officer across all sites of this client). One Field Officer can manage multiple clients, and assigned staff rosters sync to their mobile app.</p>
               </div>
             </div>
 
