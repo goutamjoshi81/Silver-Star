@@ -33,7 +33,7 @@ export default function EmployeeMobileLayout({
   const persona: UserPersona = currentUser?.persona || 'field';
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-0 md:p-6 select-none font-sans antialiased">
+    <div className="min-h-[100dvh] bg-slate-950 flex flex-col items-center justify-start md:justify-center p-0 md:p-6 select-none font-sans antialiased">
       {/* Desktop Device Shell Controls */}
       <div className="hidden md:flex items-center gap-3 mb-4 text-xs text-slate-400">
         <span className="flex items-center gap-1.5 font-bold text-white">
@@ -61,17 +61,16 @@ export default function EmployeeMobileLayout({
 
       {/* Modern iOS / Android Smartphone Chassis */}
       <div
-        className={`w-full bg-[#f8fafc] flex flex-col overflow-hidden transition-all duration-300 relative shadow-2xl ${
-          deviceFrame
-            ? 'max-w-[400px] h-[840px] md:rounded-[44px] md:border-[10px] md:border-slate-800 ring-1 ring-white/10'
-            : 'max-w-xl min-h-screen md:rounded-2xl'
-        }`}
+        className={`w-full bg-[#f8fafc] flex flex-col overflow-hidden transition-all duration-300 relative shadow-2xl ${deviceFrame
+            ? 'h-[100dvh] md:max-w-[400px] md:h-[840px] md:rounded-[44px] md:border-[10px] md:border-slate-800 ring-1 ring-white/10'
+            : 'max-w-xl h-[100dvh] md:min-h-screen md:rounded-2xl'
+          }`}
       >
-        {/* Status Bar */}
-        <div className="h-9 bg-[#1A2B79] text-white flex items-center justify-between px-5 pt-1 text-[11px] font-medium flex-shrink-0 z-20">
+        {/* Desktop Mockup Status Bar Only */}
+        <div className="hidden md:flex h-9 bg-[#1A2B79] text-white items-center justify-between px-5 pt-1 text-[11px] font-medium flex-shrink-0 z-20">
           <span className="font-bold tracking-wide">09:41</span>
           {/* Dynamic Island / Camera Pill */}
-          <div className="w-20 h-4 bg-slate-900 rounded-full mx-auto hidden md:block" />
+          <div className="w-20 h-4 bg-slate-900 rounded-full mx-auto" />
           <div className="flex items-center gap-1.5 text-white/90">
             <Signal size={12} />
             <Wifi size={12} />
@@ -79,9 +78,9 @@ export default function EmployeeMobileLayout({
           </div>
         </div>
 
-        {/* Top App Header */}
-        <div className="bg-[#1A2B79] px-4 py-3 text-white flex items-center justify-between shadow-md flex-shrink-0 z-10">
-          <div className="flex items-center gap-2.5">
+        {/* Sticky Top App Header (Always Visible on Mobile & Desktop) */}
+        <div className="bg-[#1A2B79] px-3.5 pt-[max(env(safe-area-inset-top),10px)] pb-2.5 md:py-3 text-white flex items-center justify-between gap-2 shadow-md flex-shrink-0 z-40 sticky top-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-sm overflow-hidden">
               <img
                 src="/silverstar-icon-512.png"
@@ -89,30 +88,30 @@ export default function EmployeeMobileLayout({
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-xs font-black tracking-wide font-serif leading-none">Silver Star</h1>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/30 uppercase">
+                <h1 className="text-xs font-black tracking-wide font-serif leading-none truncate">Silver Star</h1>
+                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/30 uppercase shrink-0">
                   {persona === 'field' && 'Staff'}
                   {persona === 'operations' && 'Ops'}
                   {persona === 'client' && 'Client'}
                 </span>
               </div>
-              <p className="text-[10px] text-cyan-200/80 truncate max-w-[170px] mt-0.5">
+              <p className="text-[10px] text-cyan-200/80 truncate mt-0.5">
                 {currentUser?.name || COMPANY.shortName}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {onRefresh && (
               <button
                 type="button"
                 onClick={onRefresh}
-                className="flex items-center gap-1 px-2 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-xl transition-colors cursor-pointer text-[10px] font-bold"
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#26BCEE] hover:bg-cyan-400 text-[#0E163D] rounded-xl transition-colors cursor-pointer text-[11px] font-black shadow-sm"
                 title="Refresh Screen Data"
               >
-                <RefreshCw size={13} className={isRefreshing ? 'animate-spin text-[#26BCEE]' : 'text-[#26BCEE]'} />
+                <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
                 <span>Refresh</span>
               </button>
             )}
@@ -140,22 +139,34 @@ export default function EmployeeMobileLayout({
         </div>
 
         {/* Scrollable Main Body */}
-        <div className="flex-1 overflow-y-auto pb-20">{children}</div>
+        <div className="flex-1 overflow-y-auto pb-24">{children}</div>
+
+        {/* Floating Always-Visible Refresh Button */}
+        {onRefresh && (
+          <button
+            type="button"
+            onClick={onRefresh}
+            aria-label="Refresh page"
+            className="fixed md:absolute bottom-20 right-3.5 z-40 flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1A2B79] hover:bg-[#14215e] text-white shadow-lg border border-white/20 text-[11px] font-bold cursor-pointer active:scale-95 transition-transform"
+          >
+            <RefreshCw size={13} className={isRefreshing ? 'animate-spin text-[#26BCEE]' : 'text-[#26BCEE]'} />
+            <span>Refresh</span>
+          </button>
+        )}
 
         {/* Dynamic Bottom Navigation Bar based on Active Persona */}
-        <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-2 py-1.5 flex items-center justify-around z-30 shadow-lg">
-          
+        <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-1 py-1.5 pb-[max(env(safe-area-inset-bottom),6px)] flex items-center justify-around z-30 shadow-lg">
+
           {/* 1. FIELD EMPLOYEE TABS */}
           {persona === 'field' && (
             <>
               <button
                 type="button"
                 onClick={() => onTabChange('duties')}
-                className={`flex flex-col items-center py-1 px-3 rounded-2xl transition-all cursor-pointer ${
-                  (activeTab === 'duties' || activeTab === 'home' || activeTab === 'patrol')
+                className={`flex flex-col items-center py-1 px-3 rounded-2xl transition-all cursor-pointer ${(activeTab === 'duties' || activeTab === 'home' || activeTab === 'patrol')
                     ? 'text-[#1A2B79] font-black'
                     : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                  }`}
               >
                 <ShieldCheck size={18} className={(activeTab === 'duties' || activeTab === 'home' || activeTab === 'patrol') ? 'text-[#1A2B79]' : ''} />
                 <span className="text-[9px] mt-0.5">My Duties</span>
@@ -164,9 +175,8 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={() => onTabChange('history')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${
-                  activeTab === 'history' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${activeTab === 'history' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <Clock size={17} className={activeTab === 'history' ? 'text-[#1A2B79]' : ''} />
                 <span className="text-[9px] mt-0.5">Audits</span>
@@ -175,9 +185,8 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={() => onTabChange('idcard')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${
-                  activeTab === 'idcard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${activeTab === 'idcard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <QrCode size={17} className={activeTab === 'idcard' ? 'text-[#1A2B79]' : ''} />
                 <span className="text-[9px] mt-0.5">Smart ID</span>
@@ -186,9 +195,8 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={() => onTabChange('profile')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${
-                  activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all cursor-pointer ${activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <User size={17} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
                 <span className="text-[9px] mt-0.5">Profile</span>
@@ -198,133 +206,132 @@ export default function EmployeeMobileLayout({
 
           {/* 2. OPERATIONS EMPLOYEE TABS (NO PUNCH REQUIRED) */}
           {persona === 'operations' && (
-            <>
+            <div className="grid grid-cols-6 w-full">
               <button
                 type="button"
                 onClick={() => onTabChange('ops-dashboard')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all ${
-                  activeTab === 'ops-dashboard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'ops-dashboard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
-                <Briefcase size={18} className={activeTab === 'ops-dashboard' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Console</span>
+                <Briefcase size={17} className={activeTab === 'ops-dashboard' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Console</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('ops-sites')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all ${
-                  activeTab === 'ops-sites' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'ops-sites' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
-                <MapPin size={18} className={activeTab === 'ops-sites' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Sites & GPS</span>
+                <MapPin size={17} className={activeTab === 'ops-sites' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Sites</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('ops-deployment')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all ${
-                  activeTab === 'ops-deployment' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'ops-deployment' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
-                <Users size={18} className={activeTab === 'ops-deployment' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Deploy</span>
+                <Users size={17} className={activeTab === 'ops-deployment' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Deploy</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('ops-attendance')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all ${
-                  activeTab === 'ops-attendance' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'ops-attendance' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
-                <Shield size={18} className={activeTab === 'ops-attendance' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Muster</span>
+                <Shield size={17} className={activeTab === 'ops-attendance' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Muster</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onTabChange('ops-billing')}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'ops-billing' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
+              >
+                <Receipt size={17} className={activeTab === 'ops-billing' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Billing</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('profile')}
-                className={`flex flex-col items-center py-1 px-2 rounded-2xl transition-all ${
-                  activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
-                <User size={18} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Profile</span>
+                <User size={17} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5 truncate">Profile</span>
               </button>
-            </>
+            </div>
           )}
 
           {/* 3. CORPORATE CLIENT TABS */}
           {persona === 'client' && (
-            <>
+            <div className="grid grid-cols-6 w-full">
               <button
                 type="button"
                 onClick={() => onTabChange('client-dashboard')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'client-dashboard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'client-dashboard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <Building size={17} className={activeTab === 'client-dashboard' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Overview</span>
+                <span className="text-[9px] mt-0.5 truncate">Overview</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-deployment')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'client-deployment' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'client-deployment' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <Users size={17} className={activeTab === 'client-deployment' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Workforce</span>
+                <span className="text-[9px] mt-0.5 truncate">Staff</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-attendance')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'client-attendance' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'client-attendance' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <Clock size={17} className={activeTab === 'client-attendance' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Muster</span>
+                <span className="text-[9px] mt-0.5 truncate">Muster</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-billing')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'client-billing' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'client-billing' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <Receipt size={17} className={activeTab === 'client-billing' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Bills</span>
+                <span className="text-[9px] mt-0.5 truncate">Billing</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-sites')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'client-sites' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'client-sites' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <MapPin size={17} className={activeTab === 'client-sites' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Campuses</span>
+                <span className="text-[9px] mt-0.5 truncate">Sites</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('profile')}
-                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
-                  activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
-                }`}
+                className={`flex flex-col items-center py-1 px-1 rounded-2xl transition-all ${activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                  }`}
               >
                 <User size={17} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[9px] mt-0.5">Profile</span>
+                <span className="text-[9px] mt-0.5 truncate">Profile</span>
               </button>
-            </>
+            </div>
           )}
 
         </div>

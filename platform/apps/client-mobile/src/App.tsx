@@ -16,6 +16,7 @@ import OpsMobileDeployment from './pages/ops/OpsMobileDeployment';
 import OpsMobileAttendance from './pages/ops/OpsMobileAttendance';
 import OpsMobileIncidents from './pages/ops/OpsMobileIncidents';
 import OpsMobileDWR from './pages/ops/OpsMobileDWR';
+import OpsMobileBilling from './pages/ops/OpsMobileBilling';
 
 // Corporate Client Pages
 import ClientMobileHome from './pages/client/ClientMobileHome';
@@ -125,11 +126,13 @@ export default function App() {
             {activeTab === 'ops-attendance' && <OpsMobileAttendance />}
             {activeTab === 'ops-incidents' && <OpsMobileIncidents />}
             {activeTab === 'ops-dwr' && <OpsMobileDWR />}
+            {activeTab === 'ops-billing' && <OpsMobileBilling />}
             {activeTab === 'profile' && (
               <Profile
                 onLogout={handleLogout}
                 currentUser={currentUser}
                 onOpenIntegrations={() => setShowIntegrations(true)}
+                onNavigateTab={setActiveTab}
               />
             )}
           </>
@@ -158,6 +161,7 @@ export default function App() {
                 onLogout={handleLogout}
                 currentUser={currentUser}
                 onOpenIntegrations={() => setShowIntegrations(true)}
+                onNavigateTab={setActiveTab}
               />
             )}
           </>

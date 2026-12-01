@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { COMPANY, api } from '@mock/mockData';
-import { Shield, Eye, EyeOff, Building, Users, Briefcase, Key, Sparkles, Check } from 'lucide-react';
+import { Shield, Eye, EyeOff, Building, Users, Briefcase, Key, Sparkles, Check, RefreshCw } from 'lucide-react';
 
 export type UserPersona = 'field' | 'operations' | 'client';
 
@@ -111,6 +111,16 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
         
         {/* Top Corporate Brand Header */}
         <div className="bg-gradient-to-r from-[#1A2B79] via-[#162363] to-[#0E163D] px-6 pt-7 pb-6 text-center text-white relative">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{ color: '#FFFFFF' }}
+            className="absolute top-3.5 left-3.5 opacity-90 hover:opacity-100 px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+            title="Refresh Application"
+          >
+            <RefreshCw size={12} />
+            <span>Refresh</span>
+          </button>
           <div className="w-16 h-16 bg-white rounded-2xl mx-auto p-2 mb-2.5 shadow-lg border border-white/20 flex items-center justify-center overflow-hidden">
             <img
               src="/silverstar-icon-512.png"

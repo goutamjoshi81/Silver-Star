@@ -17,6 +17,7 @@ const OpsMobileDeployment = lazy(() => import('./pages/ops/OpsMobileDeployment')
 const OpsMobileAttendance = lazy(() => import('./pages/ops/OpsMobileAttendance'));
 const OpsMobileIncidents = lazy(() => import('./pages/ops/OpsMobileIncidents'));
 const OpsMobileDWR = lazy(() => import('./pages/ops/OpsMobileDWR'));
+const OpsMobileBilling = lazy(() => import('./pages/ops/OpsMobileBilling'));
 
 // Corporate Client Pages (Lazy-loaded on demand)
 const ClientMobileHome = lazy(() => import('./pages/client/ClientMobileHome'));
@@ -158,12 +159,14 @@ export default function App() {
               {activeTab === 'ops-attendance' && <OpsMobileAttendance />}
               {activeTab === 'ops-incidents' && <OpsMobileIncidents />}
               {activeTab === 'ops-dwr' && <OpsMobileDWR />}
+              {activeTab === 'ops-billing' && <OpsMobileBilling />}
               {activeTab === 'idcard' && <DigitalID currentUser={currentUser} />}
               {activeTab === 'profile' && (
                 <Profile
                   onLogout={handleLogout}
                   currentUser={currentUser}
                   onOpenIntegrations={() => setShowIntegrations(true)}
+                  onNavigateTab={handleTabChange}
                 />
               )}
             </>
@@ -193,6 +196,7 @@ export default function App() {
                   onLogout={handleLogout}
                   currentUser={currentUser}
                   onOpenIntegrations={() => setShowIntegrations(true)}
+                  onNavigateTab={handleTabChange}
                 />
               )}
             </>

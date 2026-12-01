@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { api } from '@mock/mockData';
 import {
   Building, Users, ShieldCheck, AlertTriangle, FileText,
-  Clock, MapPin, ChevronRight, PlusCircle, CheckCircle2, TrendingUp
+  Clock, MapPin, ChevronRight, PlusCircle, CheckCircle2, TrendingUp, Receipt
 } from 'lucide-react';
 
 interface OpsMobileHomeProps {
@@ -125,6 +125,23 @@ export default function OpsMobileHome({ onNavigateTab, currentUser }: OpsMobileH
           <span className="text-[10px] text-slate-500 block leading-tight">Log accidents & field alerts</span>
         </button>
       </div>
+
+      {/* Client Billing & Invoices Quick Bar */}
+      <button
+        onClick={() => onNavigateTab('ops-billing')}
+        className="w-full bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-sm hover:border-[#1A2B79] flex items-center justify-between text-xs transition-all cursor-pointer"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-indigo-50 text-[#1A2B79] flex items-center justify-center">
+            <Receipt size={16} />
+          </div>
+          <div className="text-left">
+            <span className="font-bold text-slate-900 block">Client Billing &amp; Invoices</span>
+            <span className="text-[10px] text-slate-500 block">View bills, uploaded PDFs &amp; confirm payments</span>
+          </div>
+        </div>
+        <ChevronRight size={15} className="text-slate-400" />
+      </button>
 
       {/* Operational Highlights & DWR Summary */}
       <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">

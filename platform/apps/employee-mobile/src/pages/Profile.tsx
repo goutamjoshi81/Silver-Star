@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { COMPANY, api } from '@mock/mockData';
+import { useState, useEffect } from 'react';
+import { COMPANY, api, generateTaxInvoicePdf } from '@mock/mockData';
 import {
   User,
   Phone,
@@ -18,15 +18,20 @@ import {
   X,
   Shield,
   Check,
+  Receipt,
+  Download,
+  Clock,
+  ChevronRight,
 } from 'lucide-react';
 
 interface ProfileProps {
   onLogout: () => void;
   currentUser?: any;
   onOpenIntegrations?: () => void;
+  onNavigateTab?: (tab: string) => void;
 }
 
-export default function Profile({ onLogout, currentUser, onOpenIntegrations }: ProfileProps) {
+export default function Profile({ onLogout, currentUser, onOpenIntegrations, onNavigateTab }: ProfileProps) {
   const user = currentUser || {
     name: 'Ramesh Kumar',
     employeeCode: 'SS-10001',
@@ -57,6 +62,49 @@ export default function Profile({ onLogout, currentUser, onOpenIntegrations }: P
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Client Billing Section State (when logged in as Corporate Client)
+  const isClientUser =
+    user.persona === 'client' ||
+    user.role === 'Corporate Client' ||
+    Boolean(user.portalUsername);
+  const [clientInvoices, setClientInvoices] = useState<any[]>([]);
+  const [loadingBills, setLoadingBills] = useState(false);
+  const [previewBill, setPreviewBill] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!isClientUser) return;
+    const cid = user.clientId || user.id;
+    if (!cid) return;
+    setLoadingBills(true);
+    api.getInvoices({ clientId: cid })
+      .then((res) => setClientInvoices(Array.isArray(res) ? res : []))
+      .catch(() => setClientInvoices([]))
+      .finally(() => setLoadingBills(false));
+  }, [isClientUser, user.clientId, user.id]);
+
+  const handleDownloadBill = (inv: any) => {
+    const url = inv.gstBillFileUrl;
+    if (url && (url.startsWith('data:') || url.startsWith('http'))) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = inv.fileName || `${inv.invoiceNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
+    generateTaxInvoicePdf({
+      invoiceNumber: inv.invoiceNumber,
+      invoiceDate: inv.invoiceDate,
+      dueDate: inv.dueDate,
+      clientName: inv.clientName || user.name || 'Corporate Client',
+      clientAddress: inv.clientAddress || '',
+      subtotal: Number(inv.subtotal) || Number(inv.totalAmount) || 0,
+      taxRate: (Number(inv.cgstRate) || 0) + (Number(inv.sgstRate) || 0) + (Number(inv.igstRate) || 0),
+      serviceDescription: inv.notes || `Facility Security Services (${inv.billingMonth || inv.invoiceDate})`,
+    });
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,6 +246,158 @@ export default function Profile({ onLogout, currentUser, onOpenIntegrations }: P
           </div>
         )}
       </div>
+
+      {/* CLIENT BILLING SECTION (Visible inside Client Profile) */}
+      {isClientUser && (
+        <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-[#1A2B79] flex items-center justify-center border border-indigo-100">
+                <Receipt size={16} />
+              </div>
+              <div>
+                <h4 className="font-black text-xs text-slate-900">Client Billing &amp; Invoices</h4>
+                <p className="text-[11px] text-slate-400">Previous bills, manual uploads &amp; payment status</p>
+              </div>
+            </div>
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('client-billing')}
+                className="text-[11px] font-bold text-[#1A2B79] hover:underline flex items-center gap-0.5 cursor-pointer"
+              >
+                <span>Open All</span>
+                <ChevronRight size={13} />
+              </button>
+            )}
+          </div>
+
+          {(() => {
+            const totalBilled = clientInvoices.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+            const totalPaid = clientInvoices.reduce(
+              (s, i) => s + (i.status === 'Paid' ? Number(i.totalAmount) || 0 : Number(i.paidAmount) || 0),
+              0
+            );
+            const totalDue = Math.max(0, totalBilled - totalPaid);
+            return (
+              <div className="grid grid-cols-3 gap-1.5 text-center">
+                <div className="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                  <span className="text-[9px] text-slate-400 block">Billed</span>
+                  <span className="font-black text-[#1A2B79] text-[11px]">₹{totalBilled.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
+                  <span className="text-[9px] text-emerald-700 block">Paid</span>
+                  <span className="font-black text-emerald-700 text-[11px]">₹{totalPaid.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="bg-amber-50 rounded-xl p-2 border border-amber-100">
+                  <span className="text-[9px] text-amber-700 block">Due</span>
+                  <span className="font-black text-amber-700 text-[11px]">₹{totalDue.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {loadingBills ? (
+            <p className="text-[11px] text-slate-400 text-center py-3">Loading client bills...</p>
+          ) : clientInvoices.length === 0 ? (
+            <div className="bg-slate-50 rounded-2xl p-3 text-center text-[11px] text-slate-500 border border-slate-100">
+              No bills issued to your account yet. Quick bills and manual uploaded bills will appear here.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {clientInvoices.slice(0, 5).map((inv) => {
+                const isPaid = inv.status === 'Paid';
+                const hasFile =
+                  inv.gstBillFileUrl &&
+                  (inv.gstBillFileUrl.startsWith('data:') || inv.gstBillFileUrl.startsWith('http'));
+                return (
+                  <div
+                    key={inv.id}
+                    className="bg-slate-50 rounded-2xl p-2.5 border border-slate-100 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-bold text-[#1A2B79] text-[11px]">{inv.invoiceNumber}</span>
+                        <span className="ml-1.5 text-[9px] px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold">
+                          {inv.billType || 'GST Invoice'}
+                        </span>
+                        <p className="text-[10px] text-slate-500">
+                          {inv.billingMonth || inv.invoiceDate} · Due {inv.dueDate}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-black text-[#1A2B79] text-xs">
+                          ₹{Number(inv.totalAmount || 0).toLocaleString('en-IN')}
+                        </p>
+                        <span
+                          className={`inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
+                            isPaid
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {isPaid ? <CheckCircle2 size={9} /> : <Clock size={9} />}
+                          {inv.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {hasFile && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewBill(inv)}
+                          className="flex-1 py-1 px-2 bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Eye size={11} /> View File
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadBill(inv)}
+                        className="flex-1 py-1 px-2 bg-[#1A2B79] text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Download size={11} /> {hasFile ? 'Download' : 'PDF'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('client-billing')}
+              className="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-[#1A2B79] border border-indigo-200 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Receipt size={13} />
+              <span>View Full Billing History ({clientInvoices.length})</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {previewBill && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div className="px-4 py-3 bg-[#1A2B79] text-white flex items-center justify-between">
+              <p className="text-xs font-bold">{previewBill.invoiceNumber}</p>
+              <button type="button" onClick={() => setPreviewBill(null)} className="text-white/80 hover:text-white">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-100 max-h-[65vh] overflow-auto text-center">
+              {String(previewBill.gstBillFileUrl || '').startsWith('data:image/') ? (
+                <img src={previewBill.gstBillFileUrl} alt={previewBill.invoiceNumber} className="max-w-full mx-auto rounded-lg" />
+              ) : (
+                <iframe src={previewBill.gstBillFileUrl} title={previewBill.invoiceNumber} className="w-full h-[50vh] rounded-lg bg-white" />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Security & Password Card */}
       <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3 text-xs">
