@@ -403,18 +403,57 @@ export const api = {
     return request<any[]>(`/billing/contracts${q ? `?${q}` : ''}`);
   },
   createContract: (data: any) => request<any>('/billing/contracts', { method: 'POST', body: JSON.stringify(data) }),
-  getInvoices: (params?: { clientId?: string; status?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
+  getInvoices: (params?: { clientId?: string; status?: string; billType?: string; search?: string }) => {
+    const cleanParams: any = {};
+    if (params?.clientId) cleanParams.clientId = params.clientId;
+    if (params?.status) cleanParams.status = params.status;
+    if (params?.billType) cleanParams.billType = params.billType;
+    if (params?.search) cleanParams.search = params.search;
+    const q = new URLSearchParams(cleanParams).toString();
     return request<any[]>(`/billing/invoices${q ? `?${q}` : ''}`);
   },
   createInvoice: (data: {
     clientId: string;
     contractId?: string;
-    subtotal: number;
-    isInterstate?: boolean;
+    invoiceNumber?: string;
+    invoiceDate?: string;
     dueDate?: string;
+    billingPeriodStart?: string;
+    billingPeriodEnd?: string;
+    billingMonth?: string;
+    billType?: 'Manual Upload' | 'Quick Bill' | 'Generated';
+    fileName?: string;
+    notes?: string;
+    subtotal: number;
+    totalAmount?: number;
+    includeGst?: boolean;
+    gstRate?: number;
+    isInterstate?: boolean;
     gstBillFileUrl?: string;
+    status?: 'Pending' | 'Paid';
+    paidAmount?: number;
+    paymentDate?: string;
+    paymentMode?: string;
+    paymentReference?: string;
+    createdBy?: string;
   }) => request<any>('/billing/invoices', { method: 'POST', body: JSON.stringify(data) }),
+  confirmInvoicePayment: (
+    id: string,
+    data: {
+      paidAmount?: number;
+      paymentDate?: string;
+      paymentMode?: string;
+      paymentReference?: string;
+      notes?: string;
+      markAsPaid?: boolean;
+    }
+  ) =>
+    request<{ success: boolean; message: string; invoice: any }>(`/billing/invoices/${encodeURIComponent(id)}/confirm-payment`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  deleteInvoice: (id: string) =>
+    request<{ success: boolean }>(`/billing/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Daily Work Reports & Incidents
   getDailyReports: (params?: { date?: string; startDate?: string; endDate?: string; siteId?: string; status?: string }) => {

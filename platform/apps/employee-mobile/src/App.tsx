@@ -23,12 +23,21 @@ const ClientMobileHome = lazy(() => import('./pages/client/ClientMobileHome'));
 const ClientMobileDeployment = lazy(() => import('./pages/client/ClientMobileDeployment'));
 const ClientMobileAttendance = lazy(() => import('./pages/client/ClientMobileAttendance'));
 const ClientMobileSites = lazy(() => import('./pages/client/ClientMobileSites'));
+const ClientMobileBilling = lazy(() => import('./pages/client/ClientMobileBilling'));
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>('duties');
   const [showIntegrations, setShowIntegrations] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setRefreshKey((k) => k + 1);
+    setTimeout(() => setIsRefreshing(false), 600);
+  };
 
   const handleLogin = (user: any) => {
     // Resolve strict persona based on verified role & badge ID
@@ -108,6 +117,8 @@ export default function App() {
         onLogout={handleLogout}
         currentUser={currentUser}
         onOpenIntegrations={() => setShowIntegrations(true)}
+        onRefresh={handleRefresh}
+        isRefreshing={isRefreshing}
       >
         <Suspense
           fallback={
@@ -117,6 +128,7 @@ export default function App() {
             </div>
           }
         >
+          <div key={`${activeTab}_${refreshKey}`}>
           {/* 1. FIELD STAFF PERSONA */}
           {persona === 'field' && (
             <>
@@ -169,6 +181,9 @@ export default function App() {
               {activeTab === 'client-attendance' && (
                 <ClientMobileAttendance currentUser={currentUser} />
               )}
+              {activeTab === 'client-billing' && (
+                <ClientMobileBilling currentUser={currentUser} />
+              )}
               {activeTab === 'client-sites' && (
                 <ClientMobileSites currentUser={currentUser} />
               )}
@@ -182,6 +197,7 @@ export default function App() {
               )}
             </>
           )}
+          </div>
         </Suspense>
       </EmployeeMobileLayout>
 

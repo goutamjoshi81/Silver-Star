@@ -9,7 +9,11 @@ interface ClientMobileAttendanceProps {
 export default function ClientMobileAttendance({ currentUser }: ClientMobileAttendanceProps) {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date();
+    const off = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - off).toISOString().split('T')[0];
+  });
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -18,10 +22,10 @@ export default function ClientMobileAttendance({ currentUser }: ClientMobileAtte
 
   const loadAttendance = () => {
     setLoading(true);
-    const targetClientId = currentUser?.clientId || currentUser?.id || 'CLI001';
+    const targetClientId = currentUser?.clientId || currentUser?.id;
     api.getAttendance({ clientId: targetClientId, date: selectedDate })
       .then((data) => {
-        setRecords(data || []);
+        setRecords((Array.isArray(data) ? data : []).filter((r: any) => !r.isFieldOfficer));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -34,7 +38,7 @@ export default function ClientMobileAttendance({ currentUser }: ClientMobileAtte
       (r.siteName && r.siteName.toLowerCase().includes(search.toLowerCase()))
   );
 
-  const presentCount = records.filter((r) => r.punchIn).length;
+  const presentCount = records.filter((r) => r.status === 'Present' || r.status === 'Late' || r.punchIn).length;
 
   return (
     <div className="p-3.5 sm:p-4 space-y-4 max-w-md mx-auto">

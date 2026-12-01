@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import {
   MapPin, Clock, QrCode, User, Wifi, Battery, Signal,
   Smartphone, Maximize2, Minimize2, Bell, Shield, Key,
-  Briefcase, Building, AlertTriangle, FileText, Users, LogOut, Moon, ShieldCheck
+  Briefcase, Building, AlertTriangle, FileText, Users, LogOut, Moon, ShieldCheck,
+  RefreshCw, Receipt
 } from 'lucide-react';
 import { COMPANY } from '@mock/mockData';
 import type { UserPersona } from '../pages/Login';
@@ -14,6 +15,8 @@ interface LayoutProps {
   onLogout: () => void;
   currentUser?: any;
   onOpenIntegrations?: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
 }
 
 export default function EmployeeMobileLayout({
@@ -23,6 +26,8 @@ export default function EmployeeMobileLayout({
   onLogout,
   currentUser,
   onOpenIntegrations,
+  onRefresh,
+  isRefreshing,
 }: LayoutProps) {
   const [deviceFrame, setDeviceFrame] = useState(true);
   const persona: UserPersona = currentUser?.persona || 'field';
@@ -100,6 +105,18 @@ export default function EmployeeMobileLayout({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="flex items-center gap-1 px-2 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-xl transition-colors cursor-pointer text-[10px] font-bold"
+                title="Refresh Screen Data"
+              >
+                <RefreshCw size={13} className={isRefreshing ? 'animate-spin text-[#26BCEE]' : 'text-[#26BCEE]'} />
+                <span>Refresh</span>
+              </button>
+            )}
+
             {/* Third-party keys diagnostic button */}
             {onOpenIntegrations && (
               <button
@@ -245,56 +262,67 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={() => onTabChange('client-dashboard')}
-                className={`flex flex-col items-center py-1 px-2.5 rounded-2xl transition-all ${
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
                   activeTab === 'client-dashboard' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
                 }`}
               >
-                <Building size={18} className={activeTab === 'client-dashboard' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[10px] mt-0.5">Overview</span>
+                <Building size={17} className={activeTab === 'client-dashboard' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Overview</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-deployment')}
-                className={`flex flex-col items-center py-1 px-2.5 rounded-2xl transition-all ${
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
                   activeTab === 'client-deployment' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
                 }`}
               >
-                <Users size={18} className={activeTab === 'client-deployment' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[10px] mt-0.5">Workforce</span>
+                <Users size={17} className={activeTab === 'client-deployment' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Workforce</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-attendance')}
-                className={`flex flex-col items-center py-1 px-2.5 rounded-2xl transition-all ${
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
                   activeTab === 'client-attendance' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
                 }`}
               >
-                <Clock size={18} className={activeTab === 'client-attendance' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[10px] mt-0.5">Muster</span>
+                <Clock size={17} className={activeTab === 'client-attendance' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Muster</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onTabChange('client-billing')}
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
+                  activeTab === 'client-billing' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
+                }`}
+              >
+                <Receipt size={17} className={activeTab === 'client-billing' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Bills</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('client-sites')}
-                className={`flex flex-col items-center py-1 px-2.5 rounded-2xl transition-all ${
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
                   activeTab === 'client-sites' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
                 }`}
               >
-                <MapPin size={18} className={activeTab === 'client-sites' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[10px] mt-0.5">Campuses</span>
+                <MapPin size={17} className={activeTab === 'client-sites' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Campuses</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onTabChange('profile')}
-                className={`flex flex-col items-center py-1 px-2.5 rounded-2xl transition-all ${
+                className={`flex flex-col items-center py-1 px-1.5 rounded-2xl transition-all ${
                   activeTab === 'profile' ? 'text-[#1A2B79] font-black' : 'text-slate-400 font-semibold hover:text-slate-600'
                 }`}
               >
-                <User size={18} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
-                <span className="text-[10px] mt-0.5">Profile</span>
+                <User size={17} className={activeTab === 'profile' ? 'text-[#1A2B79]' : ''} />
+                <span className="text-[9px] mt-0.5">Profile</span>
               </button>
             </>
           )}

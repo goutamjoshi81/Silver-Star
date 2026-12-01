@@ -67,7 +67,7 @@ export default function ClientMobileSites({ currentUser }: ClientMobileSitesProp
           <div className="grid grid-cols-2 gap-2 text-center text-xs pt-1 border-t border-slate-100">
             <div className="bg-slate-50 p-2 rounded-xl">
               <span className="text-[10px] text-slate-400 block">Sanctioned Guards</span>
-              <span className="text-base font-black text-[#1A2B79]">{selectedSite.sanctionedStrength || 24}</span>
+              <span className="text-base font-black text-[#1A2B79]">{selectedSite.sanctionedStrength || 0}</span>
             </div>
             <div className="bg-emerald-50 p-2 rounded-xl">
               <span className="text-[10px] text-emerald-700 block">Status</span>

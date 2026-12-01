@@ -4,6 +4,65 @@ import { toDateStr } from '../utils/date.js';
 
 const router = express.Router();
 
+let billingColumnsEnsured = false;
+async function ensureBillingColumns() {
+  if (billingColumnsEnsured) return;
+  await query(`
+    ALTER TABLE gst_invoices
+      ADD COLUMN IF NOT EXISTS bill_type VARCHAR(30) DEFAULT 'Generated',
+      ADD COLUMN IF NOT EXISTS file_name VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS billing_month VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS notes TEXT,
+      ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS payment_mode VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(120),
+      ADD COLUMN IF NOT EXISTS created_by VARCHAR(100);
+  `);
+  billingColumnsEnsured = true;
+}
+
+function formatInvoice(r) {
+  const totalAmount = parseFloat(r.total_amount || 0);
+  const rawPaid = r.status === 'Paid' && (r.paid_amount === null || r.paid_amount === undefined || parseFloat(r.paid_amount) === 0)
+    ? totalAmount
+    : parseFloat(r.paid_amount || 0);
+  const paidAmount = Math.min(totalAmount, Math.max(0, rawPaid));
+  return {
+    id: r.id,
+    invoiceNumber: r.invoice_number,
+    clientId: r.client_id,
+    clientName: r.client_name || r.client_id,
+    clientAddress: r.client_address || '',
+    clientPhone: r.client_phone || '',
+    contractId: r.contract_id,
+    invoiceDate: toDateStr(r.invoice_date),
+    dueDate: toDateStr(r.due_date),
+    billingPeriodStart: toDateStr(r.billing_period_start),
+    billingPeriodEnd: toDateStr(r.billing_period_end),
+    billingMonth: r.billing_month || (toDateStr(r.invoice_date) ? new Date(toDateStr(r.invoice_date)).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : ''),
+    billType: r.bill_type || 'Generated',
+    fileName: r.file_name || null,
+    notes: r.notes || '',
+    subtotal: parseFloat(r.subtotal || 0),
+    cgstRate: parseFloat(r.cgst_rate || 0),
+    cgstAmount: parseFloat(r.cgst_amount || 0),
+    sgstRate: parseFloat(r.sgst_rate || 0),
+    sgstAmount: parseFloat(r.sgst_amount || 0),
+    igstRate: parseFloat(r.igst_rate || 0),
+    igstAmount: parseFloat(r.igst_amount || 0),
+    totalAmount,
+    paidAmount,
+    balanceAmount: Math.max(0, +(totalAmount - paidAmount).toFixed(2)),
+    status: r.status,
+    gstBillFileUrl: r.gst_bill_file_url || null,
+    paymentDate: toDateStr(r.payment_date) || null,
+    paymentMode: r.payment_mode || null,
+    paymentReference: r.payment_reference || null,
+    createdBy: r.created_by || null,
+    createdAt: r.created_at,
+  };
+}
+
 // GET all contract billings
 router.get('/contracts', async (req, res) => {
   try {
@@ -73,99 +132,111 @@ router.post('/contracts', async (req, res) => {
   }
 });
 
-// GET all GST invoices
+// GET all GST & Manual invoices
 router.get('/invoices', async (req, res) => {
   try {
-    const { clientId, status } = req.query;
+    await ensureBillingColumns();
+    const { clientId, status, billType, search } = req.query;
     let sql = `
-      SELECT inv.*, c.name as client_name
+      SELECT inv.*, c.name as client_name, c.address as client_address, c.phone as client_phone
       FROM gst_invoices inv
       JOIN clients c ON inv.client_id = c.id
       WHERE 1=1
     `;
     const params = [];
-    if (clientId) {
+    if (clientId && clientId !== 'All') {
       params.push(clientId);
       sql += ` AND inv.client_id = $${params.length}`;
     }
-    if (status) {
+    if (status && status !== 'All') {
       params.push(status);
       sql += ` AND inv.status = $${params.length}`;
     }
-    sql += ' ORDER BY inv.invoice_date DESC';
+    if (billType && billType !== 'All') {
+      params.push(billType);
+      sql += ` AND COALESCE(inv.bill_type, 'Generated') = $${params.length}`;
+    }
+    if (search && String(search).trim()) {
+      params.push(`%${String(search).trim().toLowerCase()}%`);
+      sql += ` AND (LOWER(inv.invoice_number) LIKE $${params.length} OR LOWER(c.name) LIKE $${params.length} OR LOWER(COALESCE(inv.billing_month, '')) LIKE $${params.length})`;
+    }
+    sql += ' ORDER BY inv.invoice_date DESC, inv.created_at DESC';
 
     const { rows } = await query(sql, params);
-    res.json(rows.map(r => ({
-      id: r.id,
-      invoiceNumber: r.invoice_number,
-      clientId: r.client_id,
-      clientName: r.client_name,
-      contractId: r.contract_id,
-      invoiceDate: toDateStr(r.invoice_date),
-      dueDate: toDateStr(r.due_date),
-      billingPeriodStart: toDateStr(r.billing_period_start),
-      billingPeriodEnd: toDateStr(r.billing_period_end),
-      subtotal: parseFloat(r.subtotal || 0),
-      cgstRate: parseFloat(r.cgst_rate || 0),
-      cgstAmount: parseFloat(r.cgst_amount || 0),
-      sgstRate: parseFloat(r.sgst_rate || 0),
-      sgstAmount: parseFloat(r.sgst_amount || 0),
-      igstRate: parseFloat(r.igst_rate || 0),
-      igstAmount: parseFloat(r.igst_amount || 0),
-      totalAmount: parseFloat(r.total_amount || 0),
-      status: r.status,
-      gstBillFileUrl: r.gst_bill_file_url,
-      paymentDate: toDateStr(r.payment_date) || null,
-    })));
+    res.json(rows.map(formatInvoice));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST upload / create GST invoice
+// POST upload manual bill OR generate quick/GST invoice
 router.post('/invoices', async (req, res) => {
   try {
+    await ensureBillingColumns();
     const b = req.body;
-    const id = b.id || `INV${Date.now().toString().slice(-6)}`;
-    const invoiceNumber = b.invoiceNumber || `SS-INV-${Date.now().toString().slice(-6)}`;
-    
-    const subtotal = parseFloat(b.subtotal || 0);
-    const isInterstate = !!b.isInterstate;
-    
-    let cgstRate = 9.0;
-    let sgstRate = 9.0;
-    let igstRate = 0.0;
-    let cgstAmount = +(subtotal * 0.09).toFixed(2);
-    let sgstAmount = +(subtotal * 0.09).toFixed(2);
-    let igstAmount = 0.0;
-
-    if (isInterstate) {
-      cgstRate = 0.0;
-      sgstRate = 0.0;
-      igstRate = 18.0;
-      cgstAmount = 0.0;
-      sgstAmount = 0.0;
-      igstAmount = +(subtotal * 0.18).toFixed(2);
+    if (!b.clientId) {
+      return res.status(400).json({ error: 'clientId is required' });
     }
 
-    const totalAmount = +(subtotal + cgstAmount + sgstAmount + igstAmount).toFixed(2);
+    const id = b.id || `INV${Date.now().toString().slice(-8)}`;
+    const invoiceNumber = (b.invoiceNumber && String(b.invoiceNumber).trim()) || `SS-INV-${Date.now().toString().slice(-6)}`;
+    const invoiceDate = b.invoiceDate || new Date().toISOString().split('T')[0];
+    const dueDate = b.dueDate || new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+    const includeGst = b.includeGst !== false && b.includeGst !== 'false';
+    const isInterstate = !!b.isInterstate;
+    const subtotal = Math.max(0, parseFloat(b.subtotal || 0));
+
+    let cgstRate = 0.0;
+    let sgstRate = 0.0;
+    let igstRate = 0.0;
+    let cgstAmount = 0.0;
+    let sgstAmount = 0.0;
+    let igstAmount = 0.0;
+    let totalAmount = subtotal;
+
+    if (includeGst) {
+      const rate = b.gstRate !== undefined ? Math.max(0, parseFloat(b.gstRate) || 0) : 18.0;
+      if (isInterstate) {
+        igstRate = rate;
+        igstAmount = +((subtotal * igstRate) / 100).toFixed(2);
+      } else {
+        cgstRate = +(rate / 2).toFixed(2);
+        sgstRate = +(rate / 2).toFixed(2);
+        cgstAmount = +((subtotal * cgstRate) / 100).toFixed(2);
+        sgstAmount = +((subtotal * sgstRate) / 100).toFixed(2);
+      }
+      totalAmount = +(subtotal + cgstAmount + sgstAmount + igstAmount).toFixed(2);
+    } else if (b.totalAmount !== undefined && parseFloat(b.totalAmount) > 0) {
+      totalAmount = +parseFloat(b.totalAmount).toFixed(2);
+    }
+
+    const initialStatus = b.status === 'Paid' ? 'Paid' : 'Pending';
+    const paidAmount = initialStatus === 'Paid' ? totalAmount : Math.max(0, parseFloat(b.paidAmount || 0));
+    const paymentDate = initialStatus === 'Paid' ? (b.paymentDate || invoiceDate) : (b.paymentDate || null);
 
     const { rows } = await query(
       `INSERT INTO gst_invoices (
         id, invoice_number, client_id, contract_id, invoice_date, due_date,
-        billing_period_start, billing_period_end, subtotal, cgst_rate, cgst_amount,
-        sgst_rate, sgst_amount, igst_rate, igst_amount, total_amount, status, gst_bill_file_url
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+        billing_period_start, billing_period_end, billing_month, bill_type, file_name, notes,
+        subtotal, cgst_rate, cgst_amount, sgst_rate, sgst_amount, igst_rate, igst_amount,
+        total_amount, paid_amount, payment_date, payment_mode, payment_reference, created_by,
+        status, gst_bill_file_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
       RETURNING *`,
       [
         id,
         invoiceNumber,
         b.clientId,
         b.contractId || null,
-        b.invoiceDate || new Date().toISOString().split('T')[0],
-        b.dueDate || new Date(Date.now() + 15*24*60*60*1000).toISOString().split('T')[0],
+        invoiceDate,
+        dueDate,
         b.billingPeriodStart || null,
         b.billingPeriodEnd || null,
+        b.billingMonth || null,
+        b.billType || 'Generated',
+        b.fileName || null,
+        b.notes || null,
         subtotal,
         cgstRate,
         cgstAmount,
@@ -174,12 +245,113 @@ router.post('/invoices', async (req, res) => {
         igstRate,
         igstAmount,
         totalAmount,
-        b.status || 'Pending',
+        paidAmount,
+        paymentDate,
+        b.paymentMode || null,
+        b.paymentReference || null,
+        b.createdBy || null,
+        initialStatus,
         b.gstBillFileUrl || null,
       ]
     );
 
-    res.status(201).json(rows[0]);
+    const joined = await query(
+      `SELECT inv.*, c.name as client_name, c.address as client_address, c.phone as client_phone
+       FROM gst_invoices inv
+       JOIN clients c ON inv.client_id = c.id
+       WHERE inv.id = $1`,
+      [rows[0].id]
+    );
+
+    res.status(201).json(formatInvoice(joined.rows[0] || rows[0]));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Confirm Amount Paid on an invoice
+async function handleConfirmPayment(req, res) {
+  try {
+    await ensureBillingColumns();
+    const { id } = req.params;
+    const { paidAmount, paymentDate, paymentMode, paymentReference, notes, markAsPaid } = req.body || {};
+
+    const existing = await query('SELECT * FROM gst_invoices WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    const inv = existing.rows[0];
+    const totalAmount = parseFloat(inv.total_amount || 0);
+    const resolvedPaid = paidAmount !== undefined && paidAmount !== '' && paidAmount !== null
+      ? Math.min(totalAmount, Math.max(0, parseFloat(paidAmount) || 0))
+      : totalAmount;
+
+    const isFullyPaid = markAsPaid === true || resolvedPaid >= totalAmount - 0.01;
+    const newStatus = isFullyPaid ? 'Paid' : inv.status === 'Paid' ? 'Paid' : 'Pending';
+    const finalPaid = isFullyPaid ? totalAmount : resolvedPaid;
+    const finalPaymentDate = paymentDate || new Date().toISOString().split('T')[0];
+
+    await query(
+      `UPDATE gst_invoices
+       SET status = $1,
+           paid_amount = $2,
+           payment_date = $3,
+           payment_mode = COALESCE($4, payment_mode),
+           payment_reference = COALESCE($5, payment_reference),
+           notes = CASE WHEN $6::text IS NOT NULL AND $6::text <> '' THEN $6 ELSE notes END
+       WHERE id = $7`,
+      [
+        newStatus,
+        finalPaid,
+        finalPaymentDate,
+        paymentMode || 'Bank Transfer / NEFT',
+        paymentReference || null,
+        notes || null,
+        id,
+      ]
+    );
+
+    if (isFullyPaid && inv.contract_id) {
+      await query(
+        `UPDATE contract_billings SET last_invoice_status = 'Paid', last_invoice_date = $1 WHERE id = $2`,
+        [finalPaymentDate, inv.contract_id]
+      );
+    }
+
+    const updated = await query(
+      `SELECT inv.*, c.name as client_name, c.address as client_address, c.phone as client_phone
+       FROM gst_invoices inv
+       JOIN clients c ON inv.client_id = c.id
+       WHERE inv.id = $1`,
+      [id]
+    );
+
+    res.json({
+      success: true,
+      message: isFullyPaid
+        ? `Payment of ₹${finalPaid.toLocaleString('en-IN')} confirmed for ${inv.invoice_number}.`
+        : `Partial payment of ₹${finalPaid.toLocaleString('en-IN')} recorded for ${inv.invoice_number}.`,
+      invoice: formatInvoice(updated.rows[0]),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+router.patch('/invoices/:id/payment', handleConfirmPayment);
+router.put('/invoices/:id/payment', handleConfirmPayment);
+router.post('/invoices/:id/confirm-payment', handleConfirmPayment);
+
+// DELETE invoice
+router.delete('/invoices/:id', async (req, res) => {
+  try {
+    await ensureBillingColumns();
+    const { id } = req.params;
+    const { rows } = await query('DELETE FROM gst_invoices WHERE id = $1 RETURNING id, invoice_number', [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    res.json({ success: true, deleted: rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

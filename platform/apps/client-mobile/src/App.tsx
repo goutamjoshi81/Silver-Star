@@ -22,12 +22,21 @@ import ClientMobileHome from './pages/client/ClientMobileHome';
 import ClientMobileDeployment from './pages/client/ClientMobileDeployment';
 import ClientMobileAttendance from './pages/client/ClientMobileAttendance';
 import ClientMobileSites from './pages/client/ClientMobileSites';
+import ClientMobileBilling from './pages/client/ClientMobileBilling';
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>('home');
   const [showIntegrations, setShowIntegrations] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setRefreshKey((k) => k + 1);
+    setTimeout(() => setIsRefreshing(false), 600);
+  };
 
   const handleLogin = (user: any) => {
     let strictPersona: UserPersona = 'client';
@@ -83,7 +92,10 @@ export default function App() {
         onLogout={handleLogout}
         currentUser={currentUser}
         onOpenIntegrations={() => setShowIntegrations(true)}
+        onRefresh={handleRefresh}
+        isRefreshing={isRefreshing}
       >
+        <div key={`${activeTab}_${refreshKey}`}>
         {/* 1. FIELD STAFF PERSONA */}
         {persona === 'field' && (
           <>
@@ -135,6 +147,9 @@ export default function App() {
             {activeTab === 'client-attendance' && (
               <ClientMobileAttendance currentUser={currentUser} />
             )}
+            {activeTab === 'client-billing' && (
+              <ClientMobileBilling currentUser={currentUser} />
+            )}
             {activeTab === 'client-sites' && (
               <ClientMobileSites currentUser={currentUser} />
             )}
@@ -147,6 +162,7 @@ export default function App() {
             )}
           </>
         )}
+        </div>
       </EmployeeMobileLayout>
 
       {/* 3rd-Party Diagnostics & API Keys Modal */}
