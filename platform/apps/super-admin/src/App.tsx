@@ -1,24 +1,25 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import Login from './pages/Login'
 import Layout from './components/Layout'
-import Dashboard from './pages/Dashboard'
-import Clients from './pages/Clients'
-import Employees from './pages/Employees'
-import Onboarding from './pages/Onboarding'
-import Attendance from './pages/Attendance'
-import Geofencing from './pages/Geofencing'
-import NightPatrolling from './pages/NightPatrolling'
-import Deployment from './pages/Deployment'
-import IDCards from './pages/IDCards'
-import Documents from './pages/Documents'
-import Reports from './pages/Reports'
-import Billing from './pages/Billing'
-import UserRoles from './pages/UserRoles'
-import Notifications from './pages/Notifications'
-import Settings from './pages/Settings'
-import ServicesManagement from './pages/ServicesManagement'
-import EmployeeVerificationPage from './pages/EmployeeVerificationPage'
+
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Clients = lazy(() => import('./pages/Clients'))
+const Employees = lazy(() => import('./pages/Employees'))
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const Attendance = lazy(() => import('./pages/Attendance'))
+const Geofencing = lazy(() => import('./pages/Geofencing'))
+const NightPatrolling = lazy(() => import('./pages/NightPatrolling'))
+const Deployment = lazy(() => import('./pages/Deployment'))
+const IDCards = lazy(() => import('./pages/IDCards'))
+const Documents = lazy(() => import('./pages/Documents'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Billing = lazy(() => import('./pages/Billing'))
+const UserRoles = lazy(() => import('./pages/UserRoles'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const Settings = lazy(() => import('./pages/Settings'))
+const ServicesManagement = lazy(() => import('./pages/ServicesManagement'))
+const EmployeeVerificationPage = lazy(() => import('./pages/EmployeeVerificationPage'))
 
 const KNOWN_APP_ROUTES = [
   '/dashboard',
@@ -39,20 +40,23 @@ const KNOWN_APP_ROUTES = [
   '/settings',
 ]
 
+function PageLoader() {
+  return (
+    <div className="flex flex-col items-center justify-center py-24 text-slate-500 gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-[#202B75]/20 border-t-[#26BCEE] animate-spin" />
+      <span className="text-xs font-medium tracking-wide">Loading workspace...</span>
+    </div>
+  )
+}
+
 function isEmployeeVerificationPath(pathname: string): boolean {
   const lower = pathname.toLowerCase()
-  // Never intercept standard application routes
   if (KNOWN_APP_ROUTES.some(route => lower === route || lower.startsWith(route + '/'))) {
     return false
   }
-
-  // Explicit verification paths: /verify/:id or /emp/:id
   if (lower.startsWith('/verify/') || lower === '/verify') return true
   if (lower.startsWith('/emp/')) return true
-
-  // Direct badge ID path (e.g. /SS-10001, /SS-90001, /SS-FOUNDER-01)
   if (/^\/ss-[a-z0-9_-]+$/i.test(pathname)) return true
-
   return false
 }
 
@@ -62,15 +66,16 @@ export default function App() {
   })
   const location = useLocation()
 
-  // Allow public access to employee verification pages without login
   if (isEmployeeVerificationPath(location.pathname)) {
     return (
-      <Routes>
-        <Route path="/verify/:id" element={<EmployeeVerificationPage />} />
-        <Route path="/verify" element={<EmployeeVerificationPage />} />
-        <Route path="/emp/:id" element={<EmployeeVerificationPage />} />
-        <Route path="/:id" element={<EmployeeVerificationPage />} />
-      </Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/verify/:id" element={<EmployeeVerificationPage />} />
+          <Route path="/verify" element={<EmployeeVerificationPage />} />
+          <Route path="/emp/:id" element={<EmployeeVerificationPage />} />
+          <Route path="/:id" element={<EmployeeVerificationPage />} />
+        </Routes>
+      </Suspense>
     )
   }
 
@@ -85,28 +90,30 @@ export default function App() {
 
   return (
     <Layout onLogout={handleLogout}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/clients" element={<Clients />} />
-        <Route path="/services" element={<ServicesManagement />} />
-        <Route path="/employees" element={<Employees />} />
-        <Route path="/onboarding" element={<Onboarding />} />
-        <Route path="/attendance" element={<Attendance />} />
-        <Route path="/geofencing" element={<Geofencing />} />
-        <Route path="/night-patrolling" element={<NightPatrolling />} />
-        <Route path="/deployment" element={<Deployment />} />
-        <Route path="/idcards" element={<IDCards />} />
-        <Route path="/documents" element={<Documents />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/billing" element={<Billing />} />
-        <Route path="/user-roles" element={<UserRoles />} />
-        <Route path="/notifications" element={<Notifications />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/verify/:id" element={<EmployeeVerificationPage />} />
-        <Route path="/emp/:id" element={<EmployeeVerificationPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/clients" element={<Clients />} />
+          <Route path="/services" element={<ServicesManagement />} />
+          <Route path="/employees" element={<Employees />} />
+          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/attendance" element={<Attendance />} />
+          <Route path="/geofencing" element={<Geofencing />} />
+          <Route path="/night-patrolling" element={<NightPatrolling />} />
+          <Route path="/deployment" element={<Deployment />} />
+          <Route path="/idcards" element={<IDCards />} />
+          <Route path="/documents" element={<Documents />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/billing" element={<Billing />} />
+          <Route path="/user-roles" element={<UserRoles />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/verify/:id" element={<EmployeeVerificationPage />} />
+          <Route path="/emp/:id" element={<EmployeeVerificationPage />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
     </Layout>
   )
 }

@@ -237,35 +237,37 @@ export default function NightPatrolling() {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#202B75]">
               <Moon size={18} />
             </div>
-            <h2 className="text-xl font-bold text-[#202B75]">Night Patrolling Operations Hub</h2>
+            <div>
+              <h2 className="text-lg font-bold text-[#202B75] tracking-tight">Night Patrolling Operations Hub</h2>
+              <p className="text-xs text-slate-500">
+                Dispatch night patrols to field officers, calibrate inspection checkpoints, and monitor verified photo proof
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-gray-500 mt-1">
-            Dispatch night patrols to field officers, calibrate inspection checkpoints, and monitor verified photo proof
-          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {/* ADD NIGHT PATROL BUTTON */}
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3.5 bg-[#202B75] hover:bg-[#16205a] text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
           >
-            <Plus size={15} />
+            <Plus size={14} />
             + Add Night Patrol Assignment
           </button>
 
           <button
             onClick={handleRefresh}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-gray-50 text-[#202B75] border border-gray-200 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 text-[#202B75] border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             Refresh
@@ -284,52 +286,52 @@ export default function NightPatrolling() {
       )}
 
       {/* KPI Metrics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 mb-1">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span className="text-xs font-semibold">Active Patrol Dispatches</span>
             <Moon size={16} className="text-indigo-600" />
           </div>
-          <p className="text-2xl font-black text-[#202B75]">{totalAssignments}</p>
-          <p className="text-[10px] text-gray-400 mt-0.5">Assigned to field officers</p>
+          <p className="text-2xl font-bold text-[#202B75] tabular-nums">{totalAssignments}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Assigned to field officers</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 mb-1">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span className="text-xs font-semibold">Completed Patrol Audits</span>
             <ShieldCheck size={16} className="text-emerald-600" />
           </div>
-          <p className="text-2xl font-black text-emerald-700">{totalPatrols}</p>
-          <p className="text-[10px] text-emerald-600 font-semibold mt-0.5">{verifiedRate}% GPS Verified</p>
+          <p className="text-2xl font-bold text-emerald-700 tabular-nums">{totalPatrols}</p>
+          <p className="text-[11px] text-emerald-600 font-semibold mt-0.5 tabular-nums">{verifiedRate}% GPS Verified</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 mb-1">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span className="text-xs font-semibold">All Secure Checks</span>
             <CheckCircle2 size={16} className="text-sky-600" />
           </div>
-          <p className="text-2xl font-black text-sky-700">{secureCount}</p>
-          <p className="text-[10px] text-gray-400 mt-0.5">Normal status reported</p>
+          <p className="text-2xl font-bold text-sky-700 tabular-nums">{secureCount}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Normal status reported</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 mb-1">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span className="text-xs font-semibold">Live Field Officers</span>
             <Users size={16} className="text-indigo-600" />
           </div>
-          <p className="text-2xl font-black text-[#202B75]">{fieldOfficers.length || 3}</p>
-          <p className="text-[10px] text-gray-400 mt-0.5">Mobile app active</p>
+          <p className="text-2xl font-bold text-[#202B75] tabular-nums">{fieldOfficers.length}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Mobile app active</p>
         </div>
       </div>
 
       {/* TAB NAVIGATION: ASSIGNMENTS VS LOGS */}
-      <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
+      <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
         <button
           onClick={() => setActiveTab('assignments')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums ${
             activeTab === 'assignments'
-              ? 'bg-[#202B75] text-white shadow-sm'
-              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+              ? 'bg-[#202B75] text-white shadow-xs'
+              : 'text-slate-600 hover:text-[#202B75] hover:bg-white/70'
           }`}
         >
           <Moon size={14} />
@@ -338,10 +340,10 @@ export default function NightPatrolling() {
 
         <button
           onClick={() => setActiveTab('logs')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums ${
             activeTab === 'logs'
-              ? 'bg-[#202B75] text-white shadow-sm'
-              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+              ? 'bg-[#202B75] text-white shadow-xs'
+              : 'text-slate-600 hover:text-[#202B75] hover:bg-white/70'
           }`}
         >
           <Camera size={14} />

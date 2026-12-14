@@ -160,5 +160,45 @@ router.post('/incidents', async (req, res) => {
   }
 });
 
+// PATCH incident status/priority
+router.patch('/incidents/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, priority, description } = req.body;
+    const fields = [];
+    const params = [];
+
+    if (status !== undefined) {
+      params.push(status);
+      fields.push(`status = $${params.length}`);
+    }
+    if (priority !== undefined) {
+      params.push(priority);
+      fields.push(`priority = $${params.length}`);
+    }
+    if (description !== undefined) {
+      params.push(description);
+      fields.push(`description = $${params.length}`);
+    }
+
+    if (fields.length === 0) {
+      return res.status(400).json({ error: 'No fields provided to update' });
+    }
+
+    params.push(id);
+    const { rows } = await query(
+      `UPDATE incidents SET ${fields.join(', ')} WHERE id = $${params.length} RETURNING *`,
+      params
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Incident not found' });
+    }
+    res.json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
 

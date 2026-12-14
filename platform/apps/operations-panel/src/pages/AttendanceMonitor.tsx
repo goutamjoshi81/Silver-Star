@@ -270,61 +270,50 @@ export default function AttendanceMonitor() {
         </div>
       </div>
 
-      {/* Attendance Category Switcher (Staff by Client vs Field Officers) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('staff')}
-          className={`flex items-center justify-between p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-            activeTab === 'staff'
-              ? 'bg-[#202B75] text-white border-[#202B75] shadow-md'
-              : 'bg-white text-gray-800 border-gray-200 hover:border-[#202B75]/40'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${activeTab === 'staff' ? 'bg-white/15 text-white' : 'bg-blue-50 text-[#202B75]'}`}>
-              <Building2 size={20} />
-            </div>
-            <div>
-              <p className="text-sm font-bold">Staff Attendance (By Client)</p>
-              <p className={`text-[11px] ${activeTab === 'staff' ? 'text-blue-100' : 'text-gray-500'}`}>
-                Site staff attendance taken by Field Officers, grouped by client
-              </p>
-            </div>
-          </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${activeTab === 'staff' ? 'bg-white text-[#202B75]' : 'bg-gray-100 text-gray-700'}`}>
-            {staffRecordsAll.length}
-          </span>
-        </button>
+      {/* Attendance Category Segmented Control */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-2 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="inline-flex p-1 bg-slate-100 rounded-xl w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('staff')}
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'staff'
+                ? 'bg-[#202B75] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Building2 size={14} />
+            <span>Staff Attendance (By Client)</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${activeTab === 'staff' ? 'bg-white/20 text-white' : 'bg-white text-slate-700'}`}>
+              {staffRecordsAll.length}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('field_officers')}
-          className={`flex items-center justify-between p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-            activeTab === 'field_officers'
-              ? 'bg-indigo-700 text-white border-indigo-700 shadow-md'
-              : 'bg-white text-gray-800 border-gray-200 hover:border-indigo-400'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${activeTab === 'field_officers' ? 'bg-white/15 text-white' : 'bg-indigo-50 text-indigo-700'}`}>
-              <Shield size={20} />
-            </div>
-            <div>
-              <p className="text-sm font-bold">Field Officers Attendance</p>
-              <p className={`text-[11px] ${activeTab === 'field_officers' ? 'text-indigo-100' : 'text-gray-500'}`}>
-                Dedicated Field Officer GPS check-ins &amp; client inspection activity
-              </p>
-            </div>
-          </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${activeTab === 'field_officers' ? 'bg-white text-indigo-700' : 'bg-gray-100 text-gray-700'}`}>
-            {officerRecordsAll.length}
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('field_officers')}
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'field_officers'
+                ? 'bg-[#202B75] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Shield size={14} />
+            <span>Field Officers Attendance</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${activeTab === 'field_officers' ? 'bg-white/20 text-white' : 'bg-white text-slate-700'}`}>
+              {officerRecordsAll.length}
+            </span>
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-500 px-2">
+          {activeTab === 'staff'
+            ? 'Site staff attendance recorded by Field Officers & Excel uploads, grouped by client'
+            : 'Dedicated Field Officer mobile GPS check-ins & inspection activity'}
+        </p>
       </div>
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 tabular-nums">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
           <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center shrink-0">
             <UserCheck className="w-5 h-5 text-blue-600" />

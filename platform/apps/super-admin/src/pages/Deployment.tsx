@@ -434,83 +434,89 @@ export default function Deployment() {
   })
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-5">
+      {/* Header & Compact KPI Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#202B75]">Workforce Deployment & Staffing Control</h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Client-wise manpower allocation, Excel roster uploads, and Field Officer site inspection assignments
+          <h2 className="text-lg sm:text-xl font-bold text-[#202B75]">Workforce Deployment &amp; Staffing Control</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Client-wise manpower allocation, Excel roster uploads, and Field Officer assignments
           </p>
         </div>
+
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs tabular-nums">
+            <span className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <strong>{deployed.length}</strong> On-Site
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="flex items-center gap-1.5 text-amber-700 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <strong>{undeployed.length}</strong> Reserve Pool
+            </span>
+          </div>
+
           <button
             onClick={() => handleOpenPhotoEvidenceModal('All', 'All Corporate Clients')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 border border-purple-200 hover:border-purple-400 text-purple-900 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3 bg-white border border-purple-200 hover:bg-purple-50 text-purple-900 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             title="View staff roll-call turnout photos uploaded by field officers"
           >
             <Eye size={14} className="text-purple-600" />
-            <span>View Field Officer Photos ({filteredPhotoEvidenceList.length})</span>
+            <span>Field Officer Photos ({filteredPhotoEvidenceList.length})</span>
           </button>
+
           <button
             onClick={handleDownloadSampleExcel}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 hover:border-emerald-500 text-emerald-700 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <Download size={14} className="text-emerald-600" />
-            Download Excel Template
+            <Download size={14} />
+            <span>Excel Template</span>
           </button>
-          <span className="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
-            <UserCheck size={14} className="text-emerald-600" />
-            <strong>{deployed.length}</strong> Deployed On-Site
-          </span>
-          <span className="text-xs font-semibold px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
-            <UserX size={14} className="text-amber-600" />
-            <strong>{undeployed.length}</strong> Reserve Pool
-          </span>
         </div>
       </div>
 
       {toastMessage && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-4 py-3 rounded-xl flex items-center justify-between shadow-sm animate-in fade-in">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-4 py-2.5 rounded-xl flex items-center justify-between shadow-xs">
           <span className="font-semibold flex items-center gap-2">
             <CheckCircle2 size={15} className="text-emerald-600" />
             {toastMessage}
           </span>
-          <button onClick={() => setToastMessage(null)} className="text-[11px] underline">Dismiss</button>
+          <button onClick={() => setToastMessage(null)} className="text-[11px] underline cursor-pointer">Dismiss</button>
         </div>
       )}
 
-      {/* CLIENT FINDER SEARCH BAR & FILTER */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="relative w-full md:w-96">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+      {/* Unified Filter & Date Control Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+        <div className="relative flex-1 max-w-md">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Client Finder: Search by client name, site, address, contact POC..."
+            placeholder="Search client, site, address, POC..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-8 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#202B75]"
+            className="w-full h-9 pl-9 pr-8 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#202B75]"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
             >
-              <X size={14} />
+              <X size={13} />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto flex-wrap">
-          <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-xl px-2 py-1">
-            <Calendar size={13} className="text-[#202B75] shrink-0" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="h-9 flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-1.5">
+            <Calendar size={13} className="text-[#202B75] ml-1 shrink-0" />
             <button
               type="button"
               onClick={() => setSelectedDateFilter('all')}
-              className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                 selectedDateFilter === 'all'
                   ? 'bg-[#202B75] text-white'
-                  : 'text-gray-600 hover:bg-gray-200/70'
+                  : 'text-slate-600 hover:bg-slate-200/70'
               }`}
             >
               All Dates
@@ -518,10 +524,10 @@ export default function Deployment() {
             <button
               type="button"
               onClick={() => setSelectedDateFilter(getTodayStr())}
-              className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                 selectedDateFilter === getTodayStr()
                   ? 'bg-[#202B75] text-white'
-                  : 'text-gray-600 hover:bg-gray-200/70'
+                  : 'text-slate-600 hover:bg-slate-200/70'
               }`}
             >
               Today
@@ -530,19 +536,18 @@ export default function Deployment() {
               type="date"
               value={selectedDateFilter === 'all' ? '' : selectedDateFilter}
               onChange={e => setSelectedDateFilter(e.target.value || 'all')}
-              className="bg-transparent text-[11px] font-semibold text-gray-700 focus:outline-none px-1 cursor-pointer"
+              className="bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none px-1 cursor-pointer"
               title="Filter deployments and photo evidence by date"
             />
           </div>
 
-          <span className="text-xs text-gray-500 font-bold uppercase whitespace-nowrap">Filter:</span>
-          <div className="w-56">
+          <div className="w-full sm:w-56">
             <ClientSearchSelect
               clients={activeClients}
               value={activeClientFilter}
               onChange={setActiveClientFilter}
               includeAllOption={true}
-              allOptionLabel={`All Corporate Clients (${activeClients.length})`}
+              allOptionLabel={`All Clients (${activeClients.length})`}
               buttonClassName="!py-2"
             />
           </div>
@@ -550,7 +555,7 @@ export default function Deployment() {
           <button
             onClick={loadData}
             disabled={loading}
-            className="p-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
+            className="h-9 w-9 flex items-center justify-center border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
             title="Refresh"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -590,84 +595,77 @@ export default function Deployment() {
                 key={client.id}
                 className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden hover:border-[#202B75]/40 transition-all"
               >
-                {/* CLIENT HEADER ROW WITH ACTION BUTTONS */}
-                <div className="p-4 bg-gradient-to-r from-slate-50 via-white to-sky-50/30 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#202B75] text-white flex items-center justify-center font-bold text-sm shadow-sm flex-shrink-0 mt-0.5">
-                      <Building2 size={20} />
+                {/* CLEAN CLIENT HEADER BAR */}
+                <div className="p-4 sm:px-5 bg-slate-50/60 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#202B75] text-white flex items-center justify-center font-bold text-sm shadow-xs flex-shrink-0">
+                      <Building2 size={18} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-base text-gray-900">{client.name}</h3>
-                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 bg-blue-50 text-[#202B75] border border-blue-200 rounded">
+                        <h3 className="font-bold text-sm sm:text-base text-slate-900">{client.name}</h3>
+                        <span className="font-mono text-[10px] font-semibold px-2 py-0.5 bg-white text-[#202B75] border border-slate-200 rounded-md">
                           {client.id}
                         </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {client.status || 'Active'} Contract
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {client.status || 'Active'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-gray-500 mt-1 flex-wrap">
-                        <span className="flex items-center gap-1"><MapPin size={12} /> {client.address}</span>
-                        <span>•</span>
-                        <span>POC: <strong>{client.contactPerson}</strong> ({client.phone})</span>
-                        <span>•</span>
-                        <span className="text-indigo-700 font-bold flex items-center gap-1">
-                          <Shield size={12} />
-                          Field Officer: {assignedOfficer ? `${assignedOfficer.name} (${assignedOfficer.employeeCode})` : 'None Assigned'}
-                        </span>
+                      <div className="flex items-center gap-2.5 text-xs text-slate-500 mt-1 flex-wrap">
+                        <span className="flex items-center gap-1"><MapPin size={11} className="text-slate-400" /> {client.address}</span>
+                        <span className="text-slate-300">·</span>
+                        <span>POC: <strong className="text-slate-700">{client.contactPerson}</strong> ({client.phone})</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* PROMINENT ACTION BUTTONS */}
-                  <div className="flex items-center gap-2 self-end md:self-center flex-wrap">
-                    <div className="text-right hidden sm:block mr-2">
-                      <div className="text-xs font-bold text-gray-800">
-                        {clientEmployees.length} / {totalSanctioned} Deployed
-                      </div>
-                      <div className="text-[10px] text-gray-400">
-                        {fillRate}% Staffing Fulfillment
-                      </div>
+                  {/* CLEAN RIGHT CONTROLS */}
+                  <div className="flex items-center gap-2 flex-wrap xl:justify-end">
+                    <div className="px-3 py-1.5 bg-white rounded-xl border border-slate-200/80 flex items-center gap-2 text-xs tabular-nums">
+                      <span className="text-slate-500">Fulfillment</span>
+                      <strong className="text-[#202B75]">{clientEmployees.length} / {totalSanctioned}</strong>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                        fillRate >= 100 ? 'bg-emerald-50 text-emerald-700' : fillRate >= 75 ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'
+                      }`}>
+                        {fillRate}%
+                      </span>
                     </div>
 
-                    {/* VIEW STAFF PHOTO EVIDENCE BUTTON */}
                     <button
                       onClick={() => handleOpenPhotoEvidenceModal(client.id, client.name, primarySite?.id, primarySite?.name)}
-                      className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs"
+                      className="h-8 flex items-center gap-1.5 px-2.5 bg-white hover:bg-purple-50 text-purple-800 border border-purple-200 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                       title="View staff muster photo evidence uploaded by field officers for this client"
                     >
-                      <Eye size={14} className="text-purple-600" />
-                      <span>View Field Officer Photos {clientPhotoCounts[client.id] ? `(${clientPhotoCounts[client.id]})` : ''}</span>
+                      <Eye size={13} className="text-purple-600" />
+                      <span>Photos {clientPhotoCounts[client.id] ? `(${clientPhotoCounts[client.id]})` : ''}</span>
                     </button>
 
-                    {/* UPLOAD STAFF EXCEL BUTTON */}
                     <button
                       onClick={() => handleOpenExcelModal(client.id, client.name, primarySite?.id, primarySite?.name)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                      className="h-8 flex items-center gap-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                       title="Upload deployed staff details in Excel format"
                     >
-                      <FileSpreadsheet size={15} />
-                      <span>Upload Staff Excel</span>
+                      <FileSpreadsheet size={13} />
+                      <span>Excel</span>
                     </button>
 
-                    {/* ASSIGN FIELD OFFICER BUTTON */}
                     {primarySite && (
                       <button
                         onClick={() => handleOpenAssignOfficer(client.id, client.name, primarySite.id, primarySite.name, primarySite.supervisorId)}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                        className="h-8 flex items-center gap-1.5 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                        title={assignedOfficer ? `Field Officer: ${assignedOfficer.name}` : 'Assign Field Officer'}
                       >
-                        <Shield size={14} className="text-indigo-600" />
-                        <span>Assign Officer</span>
+                        <Shield size={13} className="text-indigo-600" />
+                        <span>{assignedOfficer ? `FO: ${assignedOfficer.name}` : 'Assign Officer'}</span>
                       </button>
                     )}
 
-                    {/* MANUAL DEPLOY BUTTON */}
                     <button
                       onClick={() => handleOpenDeployModal(client.id, client.name, primarySite?.id, primarySite?.name)}
-                      className="flex items-center gap-1.5 px-3 py-2 bg-[#202B75] hover:bg-[#161f56] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+                      className="h-8 flex items-center gap-1.5 px-3 bg-[#202B75] hover:bg-[#161f56] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                     >
-                      <UserPlus size={14} className="text-[#26BCEE]" />
-                      <span>+ Deploy</span>
+                      <UserPlus size={13} className="text-[#26BCEE]" />
+                      <span>Deploy</span>
                     </button>
                   </div>
                 </div>
@@ -843,29 +841,36 @@ export default function Deployment() {
                         ) : (
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                             {siteEmps.map(emp => {
-                              const desig = DESIGNATIONS.find(d => d.id === emp.designationId)
+                              const desig = emp.designationName || DESIGNATIONS.find(d => d.id === emp.designationId)?.name || emp.designation || 'Staff'
+                              const depStart = String(deploymentByEmpId[emp.id]?.startDate || emp.deploymentStartDate || '').split('T')[0]
                               return (
                                 <div
                                   key={emp.id}
-                                  className="bg-white border border-gray-200 rounded-lg p-2.5 flex items-center justify-between gap-2 shadow-xs hover:border-[#202B75]/40 transition-colors"
+                                  className="bg-white border border-slate-200/80 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-2xs hover:border-[#202B75]/35 transition-colors"
                                 >
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-7 h-7 rounded-full bg-[#202B75]/10 text-[#202B75] flex items-center justify-center font-bold text-xs flex-shrink-0">
-                                      {emp.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')}
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-8 h-8 rounded-full bg-[#202B75]/10 text-[#202B75] flex items-center justify-center font-bold text-xs flex-shrink-0 overflow-hidden">
+                                      {emp.photo ? (
+                                        <img src={emp.photo} alt={emp.name} className="w-full h-full object-cover" />
+                                      ) : (
+                                        emp.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('')
+                                      )}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="font-bold text-xs text-gray-800 truncate">{emp.name}</p>
-                                      <p className="text-[10px] text-[#26BCEE] font-bold font-mono">
-                                        {emp.employeeCode} · {desig?.name || emp.designation || 'Staff'}
+                                      <p className="font-semibold text-xs text-slate-900 truncate">{emp.name}</p>
+                                      <p className="text-[10px] text-[#1a9fd0] font-semibold font-mono truncate">
+                                        {emp.employeeCode} · {desig}
                                       </p>
-                                      <p className="text-[10px] text-gray-400 font-mono">📞 {emp.phone}</p>
+                                      <p className="text-[10px] text-slate-400 font-mono truncate">
+                                        {emp.phone}{depStart ? ` · Deployed ${depStart}` : ''}
+                                      </p>
                                     </div>
                                   </div>
                                   <button
                                     type="button"
                                     onClick={() => handleRelieve(emp.id, emp.name, client.name, site.id)}
                                     disabled={relievingEmpId === emp.id}
-                                    className="text-[10px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 px-2 py-1 rounded border border-red-200 flex-shrink-0 cursor-pointer flex items-center gap-1"
+                                    className="text-[10px] font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 px-2.5 py-1 rounded-lg border border-rose-200 flex-shrink-0 cursor-pointer flex items-center gap-1"
                                     title="Relieve employee from this client site"
                                   >
                                     {relievingEmpId === emp.id ? <Loader2 size={10} className="animate-spin" /> : null}

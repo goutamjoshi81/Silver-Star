@@ -1,116 +1,258 @@
-import { EMPLOYEES, DEPARTMENTS, EMPLOYEE_DOCUMENTS, DASHBOARD_KPIS } from '@mock/mockData'
-import { Users, UserPlus, Clock, CheckCircle, XCircle, FileText, TrendingUp } from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
-
-const trendData = [
-  { month: 'Jun', registered: 3, approved: 3, pending: 0 },
-  { month: 'Jul', registered: 4, approved: 3, pending: 1 },
-  { month: 'Aug', registered: 2, approved: 2, pending: 0 },
-  { month: 'Sep', registered: 5, approved: 4, pending: 1 },
-  { month: 'Oct', registered: 3, approved: 3, pending: 0 },
-  { month: 'Nov', registered: 2, approved: 1, pending: 1 },
-]
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { api } from '@mock/mockData'
+import { Users, UserPlus, Clock, ShieldCheck, CheckCircle, FileText, RefreshCw } from 'lucide-react'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 export default function HRDashboard() {
-  const pending = EMPLOYEES.filter(e => e.onboardingStatus === 'Pending').length
-  const approved = EMPLOYEES.filter(e => e.onboardingStatus === 'Approved').length
-  const kycPending = EMPLOYEES.filter(e => e.kycStatus === 'Pending').length
-  const docsPending = EMPLOYEE_DOCUMENTS.filter(d => d.status === 'Pending').length
+  const [employees, setEmployees] = useState<any[]>([])
+  const [documents, setDocuments] = useState<any[]>([])
+  const [departments, setDepartments] = useState<any[]>([])
+  const [kpis, setKpis] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
 
-  const kpiCards = [
-    { label: 'Total Employees', value: EMPLOYEES.length, icon: Users, color: 'bg-[#202B75]' },
-    { label: 'New Registrations (MTD)', value: DASHBOARD_KPIS.newRegistrationsMTD, icon: UserPlus, color: 'bg-emerald-600' },
-    { label: 'Pending Onboarding', value: pending, icon: Clock, color: 'bg-amber-500' },
-    { label: 'KYC Pending', value: kycPending, icon: FileText, color: 'bg-orange-500' },
-    { label: 'Approved Employees', value: approved, icon: CheckCircle, color: 'bg-teal-600' },
-    { label: 'Documents Pending', value: docsPending, icon: FileText, color: 'bg-violet-600' },
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [empRes, docRes, deptRes, kpiRes] = await Promise.all([
+        api.getEmployees().catch(() => []),
+        api.getDocuments().catch(() => []),
+        api.getDepartments().catch(() => []),
+        api.getKpis().catch(() => null),
+      ])
+      setEmployees(Array.isArray(empRes) ? empRes : [])
+      setDocuments(Array.isArray(docRes) ? docRes : [])
+      setDepartments(Array.isArray(deptRes) ? deptRes : [])
+      setKpis(kpiRes)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  const metrics = useMemo(() => {
+    const now = new Date()
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+
+    const newMTD = employees.filter(e => {
+      const d = (e.joiningDate || e.createdAt || '').toString()
+      return d.startsWith(currentMonthKey)
+    }).length
+
+    const pendingOnboarding = employees.filter(
+      e => e.onboardingStatus === 'Pending' || e.onboardingStatus === 'In Progress'
+    ).length
+    const kycPending = employees.filter(e => e.kycStatus !== 'Verified').length
+    const approvedEmployees = employees.filter(e => e.onboardingStatus === 'Approved').length
+    const docsPending = documents.filter(d => d.status === 'Pending').length
+
+    return {
+      totalEmployees: employees.length,
+      newMTD: kpis?.newRegistrationsMTD || newMTD,
+      pendingOnboarding,
+      kycPending: kpis?.kycPending ?? kycPending,
+      approvedEmployees,
+      docsPending: kpis?.pendingApprovals ?? docsPending,
+    }
+  }, [employees, documents, kpis])
+
+  const onboardingChart = useMemo(() => {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const counts = new Map<string, number>()
+    const now = new Date()
+    // Build last 6 months in chronological order
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      counts.set(key, 0)
+    }
+    employees.forEach(e => {
+      const raw = (e.joiningDate || e.createdAt || '').toString().slice(0, 7)
+      if (counts.has(raw)) {
+        counts.set(raw, (counts.get(raw) || 0) + 1)
+      }
+    })
+    return Array.from(counts.entries()).map(([ym, hired]) => {
+      const [, m] = ym.split('-')
+      return {
+        month: monthNames[Math.max(0, parseInt(m, 10) - 1)] || ym,
+        hired,
+      }
+    })
+  }, [employees])
+
+  const deptHeadcounts = useMemo(() => {
+    const total = employees.length || 1
+    return departments.map(dept => {
+      const count = employees.filter(
+        e => e.departmentId === dept.id || e.departmentName === dept.name
+      ).length
+      return {
+        ...dept,
+        count,
+        pct: Math.round((count / total) * 100),
+      }
+    })
+  }, [departments, employees])
+
+  const cards = [
+    { label: 'Total Employees', value: metrics.totalEmployees, icon: Users, color: 'text-blue-600 bg-blue-50 border-blue-100' },
+    { label: 'New Registrations (MTD)', value: metrics.newMTD, icon: UserPlus, color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
+    { label: 'Pending Onboarding', value: metrics.pendingOnboarding, icon: Clock, color: 'text-amber-600 bg-amber-50 border-amber-100' },
+    { label: 'KYC Pending', value: metrics.kycPending, icon: ShieldCheck, color: 'text-red-600 bg-red-50 border-red-100' },
+    { label: 'Approved Employees', value: metrics.approvedEmployees, icon: CheckCircle, color: 'text-teal-600 bg-teal-50 border-teal-100' },
+    { label: 'Documents Pending', value: metrics.docsPending, icon: FileText, color: 'text-indigo-600 bg-indigo-50 border-indigo-100' },
   ]
 
+  const recentEmployees = useMemo(() => {
+    return [...employees]
+      .sort((a, b) => (b.joiningDate || '').localeCompare(a.joiningDate || ''))
+      .slice(0, 8)
+  }, [employees])
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {kpiCards.map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 space-y-2">
-            <div className={`w-8 h-8 ${color} rounded-lg flex items-center justify-center`}>
-              <Icon size={16} className="text-white" />
-            </div>
-            <div className="text-2xl font-bold text-[#202B75]">{value}</div>
-            <p className="text-xs text-gray-500 leading-tight">{label}</p>
-          </div>
-        ))}
+    <div className="space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#202B75] tracking-tight">HR & Onboarding Overview</h2>
+          <p className="text-xs text-slate-500">
+            Workforce onboarding throughput, Aadhaar KYC pipeline, and department distribution
+          </p>
+        </div>
+        <button
+          onClick={loadData}
+          disabled={loading}
+          className="h-9 inline-flex items-center gap-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#202B75] border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs cursor-pointer self-start sm:self-auto"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          Refresh
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-[#202B75] mb-4 flex items-center gap-2">
-            <TrendingUp size={16} /> Monthly Onboarding Trend
-          </h2>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={trendData} barSize={12}>
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
+      {/* KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
+        {cards.map(c => {
+          const Icon = c.icon
+          return (
+            <div key={c.label} className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center mb-3 ${c.color}`}>
+                <Icon size={18} />
+              </div>
+              <p className="text-2xl font-bold text-[#202B75] tabular-nums">{c.value}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{c.label}</p>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+          <h3 className="text-sm font-bold text-[#202B75] mb-4">Monthly Onboarding Trend</h3>
+          <ResponsiveContainer width="100%" height={230}>
+            <BarChart data={onboardingChart}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
               <Tooltip />
-              <Bar dataKey="registered" fill="#202B75" name="Registered" radius={[4,4,0,0]} />
-              <Bar dataKey="approved" fill="#26BCEE" name="Approved" radius={[4,4,0,0]} />
-              <Bar dataKey="pending" fill="#f59e0b" name="Pending" radius={[4,4,0,0]} />
+              <Bar dataKey="hired" fill="#202B75" radius={[6, 6, 0, 0]} name="Onboarded" />
             </BarChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-[#202B75] mb-4">Department Headcount</h2>
-          <div className="space-y-2.5">
-            {[
-              { name: 'Security Services', count: EMPLOYEES.filter(e => e.departmentId === 'DEP002').length, color: 'bg-[#202B75]' },
-              { name: 'Housekeeping', count: EMPLOYEES.filter(e => e.departmentId === 'DEP001').length, color: 'bg-[#26BCEE]' },
-              { name: 'Electro-Mechanical', count: EMPLOYEES.filter(e => e.departmentId === 'DEP003').length, color: 'bg-emerald-500' },
-            ].map(d => (
-              <div key={d.name}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-700 font-medium">{d.name}</span>
-                  <span className="text-gray-500">{d.count} staff</span>
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+          <h3 className="text-sm font-bold text-[#202B75] mb-4">Department Headcount</h3>
+          {deptHeadcounts.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-400">
+              {loading ? 'Loading department metrics...' : 'No department distribution available.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {deptHeadcounts.map(dept => (
+                <div key={dept.id}>
+                  <div className="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                    <span>{dept.name}</span>
+                    <span className="font-bold text-[#202B75] tabular-nums">{dept.count} staff</span>
+                  </div>
+                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-[#26BCEE] rounded-full transition-all" style={{ width: `${dept.pct}%` }} />
+                  </div>
                 </div>
-                <div className="h-2 bg-gray-100 rounded-full">
-                  <div className={`h-2 rounded-full ${d.color}`} style={{ width: `${(d.count / EMPLOYEES.length) * 100}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Recent onboarding activity */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <h2 className="text-sm font-semibold text-[#202B75] mb-4">Recent Onboarding Activity</h2>
+      {/* Recent Onboarding */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#202B75]">Recent Onboarding Activity</h3>
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+            Showing {recentEmployees.length} of {employees.length}
+          </span>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="border-b border-gray-100 text-gray-500 text-[10px] uppercase font-semibold tracking-wider">
-              <tr>
-                <th className="pb-2 text-left">Employee</th>
-                <th className="pb-2 text-left">Joining Date</th>
-                <th className="pb-2 text-left">Department</th>
-                <th className="pb-2 text-left">KYC</th>
-                <th className="pb-2 text-left">Onboarding</th>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                <th className="px-4 py-3 font-semibold">Employee</th>
+                <th className="px-4 py-3 font-semibold">Department</th>
+                <th className="px-4 py-3 font-semibold">Joining Date</th>
+                <th className="px-4 py-3 font-semibold">KYC</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
-              {EMPLOYEES.map(e => (
-                <tr key={e.id} className="hover:bg-gray-50/50">
-                  <td className="py-2.5 font-medium text-gray-800">{e.name}</td>
-                  <td className="py-2.5 text-gray-500">{e.joiningDate}</td>
-                  <td className="py-2.5 text-gray-500">{DEPARTMENTS.find(d => d.id === e.departmentId)?.name}</td>
-                  <td className="py-2.5">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${e.kycStatus === 'Verified' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-                      {e.kycStatus}
-                    </span>
-                  </td>
-                  <td className="py-2.5">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${e.onboardingStatus === 'Approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-                      {e.onboardingStatus}
-                    </span>
+            <tbody className="divide-y divide-slate-100">
+              {recentEmployees.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">
+                    {loading ? 'Loading employee records...' : 'No employee onboarding records found.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                recentEmployees.map(emp => {
+                  const dept = departments.find(d => d.id === emp.departmentId)
+                  return (
+                    <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-800">{emp.name}</p>
+                        <p className="text-xs font-mono text-slate-400">{emp.employeeCode}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {emp.departmentName || dept?.name || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">{emp.joiningDate || '-'}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            emp.kycStatus === 'Verified'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {emp.kycStatus || 'Pending'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            emp.onboardingStatus === 'Approved'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : emp.onboardingStatus === 'Pending'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-blue-100 text-blue-700'
+                          }`}
+                        >
+                          {emp.onboardingStatus || 'Pending'}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -118,4 +260,3 @@ export default function HRDashboard() {
     </div>
   )
 }
-

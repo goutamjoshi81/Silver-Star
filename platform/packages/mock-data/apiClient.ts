@@ -466,6 +466,11 @@ export const api = {
     return request<any[]>(`/reports/incidents${q ? `?${q}` : ''}`);
   },
   createIncident: (data: any) => request<any>('/reports/incidents', { method: 'POST', body: JSON.stringify(data) }),
+  updateIncident: (id: string, data: { status?: string; priority?: string; description?: string }) =>
+    request<any>(`/reports/incidents/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
 
   // Dashboard KPIs & Notifications
   getKpis: () => request<any>('/dashboard/kpis'),

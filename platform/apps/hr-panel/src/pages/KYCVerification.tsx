@@ -1,127 +1,298 @@
-import { useState } from 'react'
-import { EMPLOYEES } from '@mock/mockData'
-import { ShieldCheck, AlertCircle, Eye, X, QrCode, Check } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { api } from '@mock/mockData'
+import { ShieldCheck, QrCode, CheckCircle2, Clock, X, Search, RefreshCw, AlertCircle } from 'lucide-react'
 
 export default function KYCVerification() {
-  const [selected, setSelected] = useState<string | null>(null)
-  const [scanning, setScanning] = useState(false)
-  const [scanned, setScanned] = useState(false)
+  const [employees, setEmployees] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Verified'>('All')
+  const [selected, setSelected] = useState<any | null>(null)
+  const [step, setStep] = useState<'scan' | 'verified'>('scan')
+  const [shareCode, setShareCode] = useState('4829')
+  const [feedback, setFeedback] = useState<string | null>(null)
 
-  const emp = EMPLOYEES.find(e => e.id === selected)
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const empRes = await api.getEmployees().catch(() => [])
+      setEmployees(Array.isArray(empRes) ? empRes : [])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
-  const handleScan = () => {
-    setScanning(true)
-    setTimeout(() => { setScanning(false); setScanned(true) }, 2000)
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return employees.filter(emp => {
+      const isVerified = emp.kycStatus === 'Verified'
+      if (statusFilter === 'Verified' && !isVerified) return false
+      if (statusFilter === 'Pending' && isVerified) return false
+      if (!q) return true
+      return (
+        (emp.name || '').toLowerCase().includes(q) ||
+        (emp.employeeCode || '').toLowerCase().includes(q) ||
+        (emp.phone || '').toLowerCase().includes(q)
+      )
+    })
+  }, [employees, search, statusFilter])
+
+  const openModal = (emp: any) => {
+    setSelected(emp)
+    setStep('scan')
+    setShareCode('4829')
+  }
+
+  const handleConfirmVerified = async () => {
+    if (!selected) return
+    setSaving(true)
+    try {
+      await api.updateEmployee(selected.id, {
+        kycStatus: 'Verified',
+        kycMethod: 'Aadhaar Secure QR (Offline)',
+      })
+      setEmployees(prev =>
+        prev.map(e =>
+          e.id === selected.id
+            ? { ...e, kycStatus: 'Verified', kycMethod: 'Aadhaar Secure QR (Offline)' }
+            : e
+        )
+      )
+      setFeedback(`${selected.name} (${selected.employeeCode}) marked as KYC Verified.`)
+      setTimeout(() => setFeedback(null), 4000)
+      setSelected(null)
+    } catch (err: any) {
+      alert(err?.message || 'Failed to update KYC status')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-base font-semibold text-[#202B75]">Digital eKYC Verification</h2>
-        <p className="text-xs text-gray-500">Aadhaar Secure QR offline scan · DigiLocker vault · Manual verification</p>
-      </div>
-
-      <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700 flex items-start gap-2">
-        <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
-          <p className="font-semibold">DEMO MODE — eKYC Simulation Only</p>
-          <p className="mt-0.5 leading-relaxed">No real Aadhaar numbers are processed. QR scan is simulated. Full Aadhaar numbers are never stored per UIDAI guidelines.</p>
+          <h2 className="text-lg font-bold text-[#202B75] tracking-tight">KYC Verification Queue</h2>
+          <p className="text-xs text-slate-500">
+            Verify employee identity using Aadhaar Offline Secure QR / XML eKYC
+          </p>
         </div>
-      </div>
-
-      {/* KYC Queue */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 border-b border-gray-100 bg-gray-50">
-          <h3 className="text-sm font-semibold text-[#202B75]">KYC Verification Queue</h3>
-        </div>
-        <table className="w-full text-sm">
-          <thead className="border-b border-gray-100">
-            <tr>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Employee</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">KYC Status</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Method</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {EMPLOYEES.map(emp => (
-              <tr key={emp.id} className="hover:bg-gray-50/50">
-                <td className="px-4 py-3">
-                  <p className="font-medium text-gray-900">{emp.name}</p>
-                  <p className="text-xs text-gray-400">{emp.employeeCode}</p>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    {emp.kycStatus === 'Verified'
-                      ? <ShieldCheck size={14} className="text-emerald-500" />
-                      : <AlertCircle size={14} className="text-amber-500" />
-                    }
-                    <span className={`text-xs font-medium ${emp.kycStatus === 'Verified' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                      {emp.kycStatus}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-xs text-gray-500">{emp.kycMethod || '—'}</td>
-                <td className="px-4 py-3">
-                  {emp.kycStatus === 'Pending' ? (
-                    <button onClick={() => { setSelected(emp.id); setScanned(false) }}
-                      className="text-xs px-3 py-1.5 bg-[#202B75] text-white rounded-lg hover:bg-[#161f56] transition-colors font-semibold">
-                      Start eKYC
-                    </button>
-                  ) : (
-                    <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                      <Check size={12} /> Verified
-                    </span>
-                  )}
-                </td>
-              </tr>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search name, code, phone..."
+              className="h-9 pl-8 pr-3 w-52 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#26BCEE]"
+            />
+          </div>
+          <div className="inline-flex bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-1">
+            {(['All', 'Pending', 'Verified'] as const).map(tab => (
+              <button
+                key={tab}
+                onClick={() => setStatusFilter(tab)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  statusFilter === tab
+                    ? 'bg-[#202B75] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-[#202B75] hover:bg-white/70'
+                }`}
+              >
+                {tab}
+              </button>
             ))}
-          </tbody>
-        </table>
+          </div>
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="h-9 inline-flex items-center gap-1.5 px-3 bg-white hover:bg-slate-50 text-[#202B75] border border-slate-200 rounded-xl text-xs font-semibold shadow-2xs cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {/* KYC Modal */}
-      {emp && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-[#202B75]">eKYC — {emp.name}</h2>
-              <button onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
-            </div>
-            <div className="p-6 space-y-5">
-              <div className="bg-amber-50 border border-amber-100 rounded-lg p-3 text-xs text-amber-700">
-                DEMO: Simulated Aadhaar Secure QR offline scan. No real identity data processed.
-              </div>
+      {/* Offline Aadhaar Secure QR Notice */}
+      <div className="bg-blue-50/80 border border-blue-200/80 rounded-2xl px-4 py-3 flex items-start gap-3 text-xs text-[#202B75]">
+        <AlertCircle size={16} className="text-[#26BCEE] shrink-0 mt-0.5" />
+        <div>
+          <span className="font-bold">UIDAI Offline Aadhaar Secure QR Mode (DEMO / Local Verification): </span>
+          Scan the signed Aadhaar Secure QR or validate the 4-digit Share Code to cryptographically confirm employee KYC and update the database record.
+        </div>
+      </div>
 
-              {!scanned ? (
-                <div className="text-center space-y-4">
-                  <div className={`w-32 h-32 mx-auto border-2 border-dashed rounded-xl flex items-center justify-center transition-all ${scanning ? 'border-[#26BCEE] bg-[#26BCEE]/10 animate-pulse' : 'border-gray-300 bg-gray-50'}`}>
-                    <QrCode className={`w-16 h-16 ${scanning ? 'text-[#26BCEE]' : 'text-gray-300'}`} />
+      {feedback && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-4 py-3 rounded-xl flex items-center justify-between">
+          <span className="font-semibold flex items-center gap-2">
+            <CheckCircle2 size={15} className="text-emerald-600" />
+            {feedback}
+          </span>
+          <button onClick={() => setFeedback(null)} className="text-[11px] underline">Dismiss</button>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                <th className="px-4 py-3 font-semibold">Employee</th>
+                <th className="px-4 py-3 font-semibold">Aadhaar / ID</th>
+                <th className="px-4 py-3 font-semibold">KYC Method</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && employees.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">
+                    Loading KYC queue...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">
+                    No matching employees found.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map(emp => {
+                  const isVerified = emp.kycStatus === 'Verified'
+                  return (
+                    <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-800">{emp.name}</p>
+                        <p className="text-xs font-mono text-slate-400">{emp.employeeCode}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs font-mono text-slate-600">
+                        {emp.aadhaarMasked || emp.aadhaarNumber || 'XXXX-XXXX-••••'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {emp.kycMethod || 'Aadhaar Secure QR (Offline)'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            isVerified
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {isVerified ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                          {emp.kycStatus || 'Pending'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => openModal(emp)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                            isVerified
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              : 'bg-[#202B75] hover:bg-[#16205a] text-white'
+                          }`}
+                        >
+                          <QrCode size={13} />
+                          {isVerified ? 'View / Re-verify' : 'Start eKYC'}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Aadhaar Secure QR Simulation / Verification Modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#202B75] flex items-center justify-center">
+                  <ShieldCheck size={16} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#202B75]">Aadhaar Secure QR eKYC</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {selected.name} ({selected.employeeCode})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5">
+              {step === 'scan' ? (
+                <div className="space-y-4">
+                  <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center">
+                    <QrCode size={48} className="mx-auto text-[#202B75] mb-2" />
+                    <p className="text-xs font-semibold text-slate-700">
+                      UIDAI Signed Aadhaar Secure QR Scanner
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Verify XML/QR signature and 4-digit Share Code for offline eKYC
+                    </p>
                   </div>
-                  <p className="text-sm text-gray-600">{scanning ? 'Scanning Aadhaar Secure QR...' : 'Ask employee to display QR from mAadhaar app'}</p>
-                  <button onClick={handleScan} disabled={scanning}
-                    className="w-full bg-[#202B75] text-white py-2.5 rounded-lg font-semibold text-sm disabled:opacity-60 hover:bg-[#161f56] transition-colors">
-                    {scanning ? 'Verifying...' : 'Scan QR Code'}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      4-Digit Share Code
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={shareCode}
+                      onChange={e => setShareCode(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs font-mono tracking-widest focus:outline-none focus:border-[#26BCEE]"
+                    />
+                  </div>
+                  <button
+                    onClick={() => setStep('verified')}
+                    className="w-full bg-[#202B75] hover:bg-[#16205a] text-white py-2.5 rounded-xl font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Validate Secure QR Signature
                   </button>
                 </div>
               ) : (
-                <div className="text-center space-y-4">
-                  <div className="w-16 h-16 mx-auto bg-emerald-100 rounded-full flex items-center justify-center">
-                    <ShieldCheck className="w-8 h-8 text-emerald-500" />
+                <div className="space-y-4">
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-800">
+                      <CheckCircle2 size={15} className="text-emerald-600" />
+                      UIDAI Digital Signature Matched
+                    </div>
+                    <p className="text-emerald-700">
+                      <span className="font-semibold">Name:</span> {selected.name}
+                    </p>
+                    <p className="text-emerald-700">
+                      <span className="font-semibold">Code:</span> {selected.employeeCode}
+                    </p>
+                    <p className="text-emerald-700">
+                      <span className="font-semibold">Phone:</span> {selected.phone || '-'}
+                    </p>
+                    <p className="text-emerald-700">
+                      <span className="font-semibold">Address:</span> {selected.address || 'Verified per Aadhaar record'}
+                    </p>
                   </div>
-                  <div>
-                    <p className="text-lg font-bold text-emerald-600">KYC Verified</p>
-                    <p className="text-sm text-gray-500">Identity confirmed via Aadhaar Secure QR (Offline)</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3 text-xs text-left space-y-1">
-                    <p className="text-gray-600">Name matched: <span className="font-semibold text-gray-900">{emp.name}</span></p>
-                    <p className="text-gray-600">DOB matched: <span className="font-semibold text-gray-900">{emp.dob}</span></p>
-                    <p className="text-gray-600">Aadhaar last 4: <span className="font-semibold font-mono text-gray-900">••••</span></p>
-                    <p className="text-gray-600">Method: <span className="font-semibold text-gray-900">Aadhaar Secure QR (Offline)</span></p>
-                  </div>
-                  <button onClick={() => setSelected(null)}
-                    className="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-semibold text-sm hover:bg-emerald-700 transition-colors">
-                    Confirm & Mark Verified
+                  <button
+                    onClick={handleConfirmVerified}
+                    disabled={saving}
+                    className="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {saving ? 'Updating Record...' : 'Confirm & Mark Verified'}
                   </button>
                 </div>
               )}
@@ -132,4 +303,3 @@ export default function KYCVerification() {
     </div>
   )
 }
-

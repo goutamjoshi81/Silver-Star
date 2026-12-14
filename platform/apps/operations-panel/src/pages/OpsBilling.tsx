@@ -21,6 +21,7 @@ export default function OpsBilling() {
   const [feedback, setFeedback] = useState<string | null>(null)
 
   // Filters & Search
+  const [activeView, setActiveView] = useState<'clients' | 'ledger'>('clients')
   const [searchQuery, setSearchQuery] = useState('')
   const [clientFilter, setClientFilter] = useState<string>('All')
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Paid' | 'Overdue'>('All')
@@ -432,93 +433,124 @@ export default function OpsBilling() {
       )}
 
       {/* Top KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs">
-          <p className="text-[11px] font-semibold text-gray-500">Live Clients</p>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 tabular-nums">
+        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">Live Clients</p>
           <p className="text-xl font-black text-[#202B75] mt-0.5">{clients.length}</p>
-          <p className="text-[10px] text-gray-400">Active corporate accounts</p>
+          <p className="text-[10px] text-slate-400">Active corporate accounts</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs">
-          <p className="text-[11px] font-semibold text-gray-500">Total Billed</p>
+        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">Total Billed</p>
           <p className="text-xl font-black text-[#202B75] mt-0.5">₹{totalBilledAll.toLocaleString('en-IN')}</p>
-          <p className="text-[10px] text-gray-400">{invoices.length} invoices generated/uploaded</p>
+          <p className="text-[10px] text-slate-400">{invoices.length} invoices generated/uploaded</p>
         </div>
-        <div className="bg-white rounded-xl border border-emerald-200 p-4 shadow-xs">
+        <div className="bg-white rounded-xl border border-emerald-200/80 p-4 shadow-2xs">
           <p className="text-[11px] font-semibold text-emerald-700">Confirmed Paid</p>
           <p className="text-xl font-black text-emerald-700 mt-0.5">₹{totalPaidAll.toLocaleString('en-IN')}</p>
           <p className="text-[10px] text-emerald-600">{invoices.filter(i => i.status === 'Paid').length} settled bills</p>
         </div>
-        <div className="bg-white rounded-xl border border-amber-200 p-4 shadow-xs">
+        <div className="bg-white rounded-xl border border-amber-200/80 p-4 shadow-2xs">
           <p className="text-[11px] font-semibold text-amber-700">Pending Receivable</p>
           <p className="text-xl font-black text-amber-700 mt-0.5">₹{totalDueAll.toLocaleString('en-IN')}</p>
           <p className="text-[10px] text-amber-600">{invoices.filter(i => i.status !== 'Paid').length} awaiting confirmation</p>
         </div>
       </div>
 
-      {/* Search & Filter Toolbar */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search client name, invoice no, month, UTR ref..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#202B75]"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={13} />
+      {/* Unified View Switcher + Search & Filter Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+          <div className="inline-flex p-1 bg-slate-100 rounded-xl w-fit">
+            <button
+              type="button"
+              onClick={() => setActiveView('clients')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeView === 'clients' ? 'bg-[#202B75] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Building2 size={13} />
+              <span>Corporate Clients ({clientCards.length})</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setActiveView('ledger')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeView === 'ledger' ? 'bg-[#202B75] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Receipt size={13} />
+              <span>Invoices &amp; Previous Bills ({filteredInvoices.length})</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Quick bills &amp; manual uploads appear automatically in Client Portal
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-56">
-            <ClientSearchSelect
-              clients={clients}
-              value={clientFilter}
-              onChange={setClientFilter}
-              includeAllOption={true}
-              allOptionLabel={`All Clients (${clients.length})`}
-              buttonClassName="!py-2"
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+          <div className="relative flex-1 max-w-md">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search client name, invoice no, month, UTR ref..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full h-9 pl-9 pr-8 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#202B75]"
             />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <X size={13} />
+              </button>
+            )}
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value as any)}
-            className="border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 bg-white"
-          >
-            <option value="All">All Status</option>
-            <option value="Pending">Pending</option>
-            <option value="Paid">Paid</option>
-            <option value="Overdue">Overdue</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-56">
+              <ClientSearchSelect
+                clients={clients}
+                value={clientFilter}
+                onChange={setClientFilter}
+                includeAllOption={true}
+                allOptionLabel={`All Clients (${clients.length})`}
+                buttonClassName="!py-2"
+              />
+            </div>
 
-          <select
-            value={billTypeFilter}
-            onChange={e => setBillTypeFilter(e.target.value as any)}
-            className="border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 bg-white"
-          >
-            <option value="All">All Bill Types</option>
-            <option value="Quick Bill">Quick Bill</option>
-            <option value="Manual Upload">Manual Upload</option>
-            <option value="Generated">Generated</option>
-          </select>
+            <select
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value as any)}
+              className="h-9 border border-slate-200 rounded-xl px-3 text-xs font-semibold text-slate-700 bg-white"
+            >
+              <option value="All">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Paid">Paid</option>
+              <option value="Overdue">Overdue</option>
+            </select>
 
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="p-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 cursor-pointer"
-            title="Refresh"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
+            <select
+              value={billTypeFilter}
+              onChange={e => setBillTypeFilter(e.target.value as any)}
+              className="h-9 border border-slate-200 rounded-xl px-3 text-xs font-semibold text-slate-700 bg-white"
+            >
+              <option value="All">All Bill Types</option>
+              <option value="Quick Bill">Quick Bill</option>
+              <option value="Manual Upload">Manual Upload</option>
+              <option value="Generated">Generated</option>
+            </select>
+
+            <button
+              onClick={loadData}
+              disabled={loading}
+              className="h-9 w-9 flex items-center justify-center border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 cursor-pointer"
+              title="Refresh"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Actual Client Accounts Grid */}
+      {activeView === 'clients' && (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-[#202B75] flex items-center gap-2">
@@ -602,9 +634,11 @@ export default function OpsBilling() {
           </div>
         )}
       </div>
+      )}
 
       {/* Bills & Invoices Ledger Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+      {activeView === 'ledger' && (
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-[#202B75] flex items-center gap-2">
@@ -729,6 +763,7 @@ export default function OpsBilling() {
           </div>
         )}
       </div>
+      )}
 
       {/* 1. GENERATE QUICK BILL MODAL */}
       {isQuickBillModalOpen && (
