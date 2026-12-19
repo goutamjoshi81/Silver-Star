@@ -81,11 +81,11 @@ export default function EmployeeMobileLayout({
         {/* Sticky Top App Header (Always Visible on Mobile & Desktop) */}
         <div className="bg-[#1A2B79] px-3.5 pt-[max(env(safe-area-inset-top),10px)] pb-2.5 md:py-3 text-white flex items-center justify-between gap-2 shadow-md flex-shrink-0 z-40 sticky top-0">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center flex-shrink-0 shadow-sm overflow-hidden">
+            <div className="w-9 h-9 flex items-center justify-center flex-shrink-0">
               <img
-                src="/silverstar-icon-512.png"
+                src="/silverstar-icon-light.png"
                 alt="Silver Star"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
               />
             </div>
             <div className="min-w-0 flex-1">

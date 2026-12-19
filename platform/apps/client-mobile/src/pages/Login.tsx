@@ -121,13 +121,13 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
             <RefreshCw size={12} />
             <span>Refresh</span>
           </button>
-          <div className="bg-white rounded-2xl mx-auto px-4 py-2 mb-3 shadow-lg border border-white/20 flex items-center justify-center overflow-hidden max-w-[235px]">
+          <div className="mx-auto mb-3 flex items-center justify-center max-w-[240px]">
             <img
-              src="/silverstar-logo.png"
+              src="/silverstar-logo-white-text.png"
               alt="Silver Star — Your True Business Partners"
-              className="h-10 w-auto object-contain"
+              className="h-14 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/silverstar-icon-512.png';
+                (e.target as HTMLImageElement).src = '/silverstar-icon-light.png';
               }}
             />
           </div>

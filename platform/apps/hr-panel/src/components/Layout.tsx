@@ -58,19 +58,17 @@ export default function Layout({ children, onLogout }: LayoutProps) {
       `}>
         <div className="flex items-center justify-center px-3 py-2.5 border-b border-white/10 h-16 flex-shrink-0">
           {collapsed ? (
-            <div className="w-9 h-9 bg-white rounded-xl p-1 shadow-sm flex items-center justify-center mx-auto">
-              <img
-                src="/silverstar-icon-512.png"
-                alt="Silver Star"
-                className="w-full h-full object-contain"
-              />
-            </div>
+            <img
+              src="/silverstar-icon-light.png"
+              alt="Silver Star"
+              className="h-9 w-9 object-contain mx-auto drop-shadow-[0_2px_6px_rgba(0,0,0,0.4)]"
+            />
           ) : (
-            <div className="w-full bg-white rounded-xl px-2.5 py-1.5 shadow-sm flex items-center justify-center overflow-hidden">
+            <div className="w-full flex items-center justify-center overflow-hidden">
               <img
-                src="/silverstar-logo.png"
+                src="/silverstar-logo-white-text.png"
                 alt="Silver Star — Your True Business Partners"
-                className="h-8 w-auto object-contain max-w-full"
+                className="h-10 w-auto object-contain max-w-[196px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.4)]"
               />
             </div>
           )}
