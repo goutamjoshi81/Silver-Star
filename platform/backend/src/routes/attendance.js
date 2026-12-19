@@ -483,11 +483,11 @@ router.post('/punch', async (req, res) => {
             geofence_status = $4,
             punch_in_latitude = $5,
             punch_in_longitude = $6,
-            selfie_url = COALESCE($9, selfie_url),
-            photo_approval_status = CASE WHEN $9 IS NOT NULL THEN 'Pending' ELSE photo_approval_status END,
-            photo_approved_by = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_approved_by END,
-            photo_approved_at = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_approved_at END,
-            photo_rejection_reason = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_rejection_reason END
+            selfie_url = COALESCE($9::text, selfie_url),
+            photo_approval_status = CASE WHEN $9::text IS NOT NULL THEN 'Pending' ELSE photo_approval_status END,
+            photo_approved_by = CASE WHEN $9::text IS NOT NULL THEN NULL ELSE photo_approved_by END,
+            photo_approved_at = CASE WHEN $9::text IS NOT NULL THEN NULL ELSE photo_approved_at END,
+            photo_rejection_reason = CASE WHEN $9::text IS NOT NULL THEN NULL ELSE photo_rejection_reason END
            WHERE employee_id = $7 AND date = $8
            RETURNING *`,
           [nowTime, targetSiteId || null, gpsVerified, geofenceStatus, latitude || null, longitude || null, targetEmpId, today, selfieUrl || null]
@@ -781,28 +781,30 @@ router.patch('/field-muster/:id/photo-approval', async (req, res) => {
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
     }
-    const approver = approvedBy || 'Ops Admin';
+    const approver = status === 'Pending' ? null : (approvedBy || 'Ops Admin');
+    const approvedAt = status === 'Pending' ? null : new Date().toISOString();
+    const rejReason = status === 'Rejected' ? (rejectionReason || null) : null;
     const { rows } = await query(
       `UPDATE site_muster_audits
-       SET photo_approval_status = $1,
-           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
-           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
-           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
-       WHERE id = $4
+       SET photo_approval_status = $1::varchar,
+           photo_approved_by = $2::varchar,
+           photo_approved_at = $3::timestamptz,
+           photo_rejection_reason = CASE WHEN $1::text = 'Rejected' THEN COALESCE($4::text, photo_rejection_reason) ELSE NULL END
+       WHERE id = $5
        RETURNING id, officer_id, site_id, client_id, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
-      [status, approver, rejectionReason || null, id]
+      [status, approver, approvedAt, rejReason, id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Muster audit not found' });
     }
     await query(
       `UPDATE attendance
-       SET photo_approval_status = $1,
-           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
-           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
-           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
-       WHERE audit_id = $4`,
-      [status, approver, rejectionReason || null, id]
+       SET photo_approval_status = $1::varchar,
+           photo_approved_by = $2::varchar,
+           photo_approved_at = $3::timestamptz,
+           photo_rejection_reason = CASE WHEN $1::text = 'Rejected' THEN COALESCE($4::text, photo_rejection_reason) ELSE NULL END
+       WHERE audit_id = $5`,
+      [status, approver, approvedAt, rejReason, id]
     );
     res.json({
       success: true,
@@ -1010,16 +1012,18 @@ router.patch('/:id/photo-approval', async (req, res) => {
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
     }
-    const approver = approvedBy || 'Ops Admin';
+    const approver = status === 'Pending' ? null : (approvedBy || 'Ops Admin');
+    const approvedAt = status === 'Pending' ? null : new Date().toISOString();
+    const rejReason = status === 'Rejected' ? (rejectionReason || null) : null;
     const { rows } = await query(
       `UPDATE attendance
-       SET photo_approval_status = $1,
-           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
-           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
-           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
-       WHERE id = $4
+       SET photo_approval_status = $1::varchar,
+           photo_approved_by = $2::varchar,
+           photo_approved_at = $3::timestamptz,
+           photo_rejection_reason = CASE WHEN $1::text = 'Rejected' THEN COALESCE($4::text, photo_rejection_reason) ELSE NULL END
+       WHERE id = $5
        RETURNING id, employee_id, site_id, audit_id, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
-      [status, approver, rejectionReason || null, id]
+      [status, approver, approvedAt, rejReason, id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Attendance record not found' });

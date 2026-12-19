@@ -236,16 +236,18 @@ router.patch('/:id/photo-approval', async (req, res) => {
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
     }
-    const approver = approvedBy || 'Ops Admin';
+    const approver = status === 'Pending' ? null : (approvedBy || 'Ops Admin');
+    const approvedAt = status === 'Pending' ? null : new Date().toISOString();
+    const rejReason = status === 'Rejected' ? (rejectionReason || null) : null;
     const { rows } = await query(
       `UPDATE patrol_logs
-       SET photo_approval_status = $1,
-           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
-           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
-           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
-       WHERE id = $4
+       SET photo_approval_status = $1::varchar,
+           photo_approved_by = $2::varchar,
+           photo_approved_at = $3::timestamptz,
+           photo_rejection_reason = CASE WHEN $1::text = 'Rejected' THEN COALESCE($4::text, photo_rejection_reason) ELSE NULL END
+       WHERE id = $5
        RETURNING id, officer_id, site_id, checkpoint_name, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
-      [status, approver, rejectionReason || null, id]
+      [status, approver, approvedAt, rejReason, id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Patrol log not found' });
