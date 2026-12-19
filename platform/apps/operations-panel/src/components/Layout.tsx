@@ -55,19 +55,21 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
       )}
 
       <aside className={`fixed lg:static inset-y-0 left-0 z-40 ${collapsed ? 'w-[68px]' : 'w-60'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} bg-[#202B75] flex flex-col transition-all duration-200 border-r border-white/10 shadow-xl lg:shadow-none`}>
-        <div className="flex items-center px-3.5 py-3 border-b border-white/10 h-14 flex-shrink-0">
+        <div className="flex items-center justify-center px-3 py-2.5 border-b border-white/10 h-16 flex-shrink-0">
           {collapsed ? (
-            <img
-              src="/silverstar-icon-512.png"
-              alt="Silver Star"
-              className="h-8 w-8 object-contain mx-auto rounded-lg"
-            />
-          ) : (
-            <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="w-9 h-9 bg-white rounded-xl p-1 shadow-sm flex items-center justify-center mx-auto">
               <img
-                src="/silverstar-logo-white-text.png"
-                alt="Silver Star Facility Management"
-                className="h-8 w-auto object-contain max-w-[185px]"
+                src="/silverstar-icon-512.png"
+                alt="Silver Star"
+                className="w-full h-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="w-full bg-white rounded-xl px-2.5 py-1.5 shadow-sm flex items-center justify-center overflow-hidden">
+              <img
+                src="/silverstar-logo.png"
+                alt="Silver Star — Your True Business Partners"
+                className="h-8 w-auto object-contain max-w-full"
               />
             </div>
           )}

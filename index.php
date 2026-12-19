@@ -39,6 +39,7 @@ function getMimeType($file) {
         'ttf'   => 'font/ttf',
         'csv'   => 'text/csv',
         'xlsx'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'apk'   => 'application/vnd.android.package-archive',
     ];
     return $mimes[$ext] ?? 'application/octet-stream';
 }

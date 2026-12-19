@@ -232,11 +232,14 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
             <RefreshCw size={12} />
             <span>Refresh</span>
           </button>
-          <div className="w-16 h-16 bg-white rounded-2xl mx-auto p-2 mb-2.5 shadow-lg border border-white/20 flex items-center justify-center overflow-hidden">
+          <div className="bg-white rounded-2xl mx-auto px-4 py-2 mb-3 shadow-lg border border-white/20 flex items-center justify-center overflow-hidden max-w-[235px]">
             <img
-              src="/silverstar-icon-512.png"
-              alt="Silver Star"
-              className="w-full h-full object-contain"
+              src="/silverstar-logo.png"
+              alt="Silver Star — Your True Business Partners"
+              className="h-10 w-auto object-contain"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/silverstar-icon-512.png';
+              }}
             />
           </div>
           <h1

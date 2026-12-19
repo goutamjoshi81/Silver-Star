@@ -12,9 +12,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/10">
           {/* Col 1: About Company */}
           <div className="space-y-4">
-            <Link to="/" className="inline-block">
+            <Link to="/" className="inline-block bg-white rounded-xl px-3 py-1.5 shadow-sm">
               <img
-                src="/silverstar-logo-white-text.png"
+                src="/silverstar-logo.png"
                 alt="Silver Star Facility Management"
                 className="h-10 w-auto object-contain"
                 onError={(e) => {
