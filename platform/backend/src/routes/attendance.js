@@ -117,9 +117,12 @@ router.get('/', async (req, res) => {
 
     const { rows } = await query(sql, params);
     
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
+
     // Map rows to clean client objects
     let attendanceList = rows.map(r => {
       const isExcelUpload = (r.punch_type === 'Excel Upload' || r.deployed_by === 'Ops Excel Import');
+      const resolvePhotoPath = (v) => (typeof v === 'string' && v.startsWith('/api/') ? `${origin}${v}` : v);
       return {
         id: r.id,
         employeeId: r.employee_id,
@@ -142,11 +145,11 @@ router.get('/', async (req, res) => {
         geofenceStatus: r.geofence_status || (isExcelUpload ? 'VERIFIED' : 'INSIDE'),
         punchInLatitude: r.punch_in_latitude,
         punchInLongitude: r.punch_in_longitude,
-        selfieUrl: r.selfie_url,
+        selfieUrl: resolvePhotoPath(r.selfie_url),
         markedByOfficerId: r.marked_by_officer_id || null,
         markedByOfficerName: r.marked_by_officer_name || null,
         markedByOfficerCode: r.marked_by_officer_code || null,
-        musterPhotoUrl: r.muster_photo_url || null,
+        musterPhotoUrl: resolvePhotoPath(r.muster_photo_url) || null,
       };
     });
 
@@ -671,8 +674,13 @@ router.post('/field-muster', async (req, res) => {
 router.get('/field-muster', async (req, res) => {
   try {
     const { siteId, date, officerId } = req.query;
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
-      SELECT sma.*, s.name as site_name, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
+      SELECT sma.id, sma.officer_id, sma.site_id, sma.client_id, sma.date, sma.shift,
+             sma.total_sanctioned, sma.total_present, sma.total_absent,
+             CASE WHEN length(sma.muster_photo_url) > 10000 THEN ('/api/attendance/field-muster/' || sma.id || '/photo') ELSE sma.muster_photo_url END AS muster_photo_url,
+             sma.latitude, sma.longitude, sma.is_geofence_verified, sma.distance_meters, sma.notes, sma.staff_records, sma.created_at,
+             s.name as site_name, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
       FROM site_muster_audits sma
       JOIN sites s ON sma.site_id = s.id
       LEFT JOIN clients c ON s.client_id = c.id
@@ -708,7 +716,9 @@ router.get('/field-muster', async (req, res) => {
       totalSanctioned: r.total_sanctioned,
       totalPresent: r.total_present,
       totalAbsent: r.total_absent,
-      musterPhotoUrl: r.muster_photo_url,
+      musterPhotoUrl: typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
+        ? `${origin}${r.muster_photo_url}`
+        : r.muster_photo_url,
       latitude: r.latitude,
       longitude: r.longitude,
       isGeofenceVerified: r.is_geofence_verified,
@@ -717,6 +727,29 @@ router.get('/field-muster', async (req, res) => {
       staffRecords: r.staff_records,
       createdAt: r.created_at,
     })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET individual site muster audit photo cleanly on demand
+router.get('/field-muster/:id/photo', async (req, res) => {
+  try {
+    const { rows } = await query('SELECT muster_photo_url FROM site_muster_audits WHERE id = $1 LIMIT 1', [req.params.id]);
+    if (rows.length === 0 || !rows[0].muster_photo_url) {
+      return res.status(404).json({ error: 'Photo not found' });
+    }
+    const raw = rows[0].muster_photo_url;
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
+    if (match) {
+      res.set('Content-Type', match[1]);
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(Buffer.from(match[2], 'base64'));
+    }
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return res.redirect(raw);
+    }
+    return res.json({ photoUrl: raw });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

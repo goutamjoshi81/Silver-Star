@@ -89,6 +89,8 @@ if (strpos($uri, '/api') === 0) {
             $headers[] = "$key: $val";
         }
     }
+    $headers[] = 'X-Forwarded-Host: ' . ($_SERVER['HTTP_HOST'] ?? 'admin.silverstarindia.net');
+    $headers[] = 'X-Forwarded-Proto: ' . (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http');
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 
     $statusSent = false;

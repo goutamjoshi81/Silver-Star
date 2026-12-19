@@ -422,8 +422,12 @@ router.post('/assign-officer', async (req, res) => {
 router.get('/photo-evidence', async (req, res) => {
   try {
     const { clientId, siteId, officerId, date, search } = req.query;
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
-      SELECT sma.*, 
+      SELECT sma.id, sma.officer_id, sma.site_id, sma.date, sma.shift,
+             sma.total_sanctioned, sma.total_present, sma.total_absent,
+             CASE WHEN length(sma.muster_photo_url) > 10000 THEN ('/api/deployments/photo-evidence/' || sma.id || '/image') ELSE sma.muster_photo_url END AS muster_photo_url,
+             sma.latitude, sma.longitude, sma.is_geofence_verified, sma.distance_meters, sma.notes, sma.staff_records, sma.created_at,
              s.name as site_name, s.address as site_address,
              COALESCE(sma.client_id, s.client_id, c.id) as client_id,
              COALESCE(c.name, 'Corporate Client') as client_name,
@@ -481,7 +485,9 @@ router.get('/photo-evidence', async (req, res) => {
       totalSanctioned: r.total_sanctioned,
       totalPresent: r.total_present,
       totalAbsent: r.total_absent,
-      photoUrl: r.muster_photo_url,
+      photoUrl: typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
+        ? `${origin}${r.muster_photo_url}`
+        : r.muster_photo_url,
       latitude: r.latitude,
       longitude: r.longitude,
       isGeofenceVerified: r.is_geofence_verified,
@@ -492,6 +498,29 @@ router.get('/photo-evidence', async (req, res) => {
     })));
   } catch (err) {
     console.error('Error fetching deployment photo evidence:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /photo-evidence/:id/image: Stream individual photo evidence cleanly on demand
+router.get('/photo-evidence/:id/image', async (req, res) => {
+  try {
+    const { rows } = await query('SELECT muster_photo_url FROM site_muster_audits WHERE id = $1 LIMIT 1', [req.params.id]);
+    if (rows.length === 0 || !rows[0].muster_photo_url) {
+      return res.status(404).json({ error: 'Photo not found' });
+    }
+    const raw = rows[0].muster_photo_url;
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
+    if (match) {
+      res.set('Content-Type', match[1]);
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(Buffer.from(match[2], 'base64'));
+    }
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return res.redirect(raw);
+    }
+    return res.json({ photoUrl: raw });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
