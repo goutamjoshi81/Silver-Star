@@ -10,7 +10,7 @@ import {
   Users, Moon, MapPin, ShieldCheck, Clock, AlertTriangle, CheckCircle2,
   Navigation, RefreshCw, XCircle, Camera, AlertOctagon, Phone, User,
   Check, Eye, ChevronRight, Upload, Sparkles, Compass, Shield, Building,
-  FileCheck, Image as ImageIcon, Loader2, Info, ChevronDown
+  FileCheck, Image as ImageIcon, Loader2, Info, ChevronDown, Bell
 } from 'lucide-react';
 
 interface DutyHomeProps {
@@ -23,6 +23,8 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
   const [loadingDuties, setLoadingDuties] = useState<boolean>(true);
   const [assignedClients, setAssignedClients] = useState<any[]>([]);
   const [assignedPatrols, setAssignedPatrols] = useState<any[]>([]);
+  const [assignedTasks, setAssignedTasks] = useState<any[]>([]);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [selectedSiteIndex, setSelectedSiteIndex] = useState<number>(0);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
   const [officerPunchToday, setOfficerPunchToday] = useState<any | null>(null);
@@ -63,14 +65,16 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
     const targetEmpId = currentUser?.id || currentUser?.employeeId || currentUser?.employeeCode || 'SS-10001';
 
     try {
-      const [dutiesRes, empRes, todayPunch] = await Promise.all([
+      const [dutiesRes, empRes, todayPunch, tasksRes] = await Promise.all([
         api.getOfficerDuties(targetEmpId).catch(() => null),
         api.getEmployee(targetEmpId).catch(() => currentUser),
         api.getTodayAttendance(targetEmpId).catch(() => null),
+        api.getEmployeeTasks({ employeeId: targetEmpId }).catch(() => []),
       ]);
 
       if (empRes) setEmp(empRes);
       if (todayPunch) setOfficerPunchToday(todayPunch);
+      setAssignedTasks(Array.isArray(tasksRes) ? tasksRes : []);
 
       if (dutiesRes) {
         setAssignedClients(dutiesRes.assignedClients || []);
@@ -85,6 +89,22 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       console.warn('Error loading officer duties:', err);
     } finally {
       setLoadingDuties(false);
+    }
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    if (completingTaskId) return;
+    setCompletingTaskId(taskId);
+    try {
+      await api.updateEmployeeTask(taskId, { status: 'Completed' });
+      setAssignedTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'Completed' } : t));
+      setFeedbackToast('✓ Task marked as Completed.');
+      setTimeout(() => setFeedbackToast(null), 3500);
+    } catch (err: any) {
+      setFeedbackToast(`Could not update task: ${err.message}`);
+      setTimeout(() => setFeedbackToast(null), 3500);
+    } finally {
+      setCompletingTaskId(null);
     }
   };
 
@@ -355,7 +375,7 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       });
 
       // Update local status
-      setAssignedClients(prev => prev.map((s, idx) => idx === selectedSiteIndex ? { ...s, todayAuditCompleted: true, todayAudit: { ...(s.todayAudit || {}), photo_approval_status: 'Pending' } } : s));
+      setAssignedClients(prev => prev.map((s, idx) => idx === selectedSiteIndex ? { ...s, todayAuditCompleted: true } : s));
       setMusterPhoto(null);
       setMusterPhotoMeta(null);
     } catch (err: any) {
@@ -407,7 +427,7 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       });
 
       // Update status of assignment
-      setAssignedPatrols(prev => prev.map((p, idx) => idx === selectedPatrolIndex ? { ...p, status: 'Completed', completedLog: { ...(p.completedLog || {}), photo_approval_status: 'Pending' } } : p));
+      setAssignedPatrols(prev => prev.map((p, idx) => idx === selectedPatrolIndex ? { ...p, status: 'Completed' } : p));
       setPatrolPhoto(null);
       setPatrolPhotoMeta(null);
     } catch (err: any) {
@@ -539,8 +559,58 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
         </div>
       )}
 
+      {/* ASSIGNED EMPLOYEE TASKS & REMINDERS */}
+      {!loadingDuties && assignedTasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled').length > 0 && (
+        <div className="bg-white rounded-3xl p-4 shadow-sm border border-amber-200 space-y-3">
+          <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Bell size={16} />
+              </div>
+              <div>
+                <h3 className="text-xs font-black text-gray-900 uppercase tracking-wide">My Assigned Tasks &amp; Reminders</h3>
+                <p className="text-[10px] text-amber-700 font-semibold">
+                  {assignedTasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled').length} active task(s) with reminders
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {assignedTasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled').map(task => (
+              <div key={task.id} className="bg-amber-50/50 border border-amber-200/80 rounded-2xl p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                        task.priority === 'High' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {task.priority || 'Medium'}
+                      </span>
+                      <span className="text-xs font-extrabold text-gray-900">{task.title}</span>
+                    </div>
+                    {task.description && <p className="text-[11px] text-gray-600 mt-1">{task.description}</p>}
+                    <p className="text-[10px] text-gray-500 font-mono mt-1">
+                      Due: {task.dueDate || 'Today'}{task.dueTime ? ` · ${task.dueTime}` : ''} · {task.reminderFrequency || 'Daily'} Reminder
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={completingTaskId === task.id}
+                    onClick={() => handleCompleteTask(task.id)}
+                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    <Check size={11} />
+                    {completingTaskId === task.id ? '...' : 'Done'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* EMPTY STATE: NO ASSIGNMENTS DISPATCHED BY OPS */}
-      {!loadingDuties && totalDuties === 0 && (
+      {!loadingDuties && totalDuties === 0 && assignedTasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled').length === 0 && (
         <div className="bg-white rounded-3xl p-8 text-center shadow-sm border border-gray-100 space-y-3">
           <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 flex items-center justify-center mx-auto">
             <ShieldCheck size={28} />
@@ -590,24 +660,9 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
             </div>
 
             {activeClientSite.todayAuditCompleted && (
-              <div className="flex items-center gap-1 flex-wrap justify-end">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                  <Check size={11} /> Muster Done
-                </span>
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                  activeClientSite.todayAudit?.photo_approval_status === 'Approved'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : activeClientSite.todayAudit?.photo_approval_status === 'Rejected'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
-                }`}>
-                  {activeClientSite.todayAudit?.photo_approval_status === 'Approved'
-                    ? '✓ Photo Approved'
-                    : activeClientSite.todayAudit?.photo_approval_status === 'Rejected'
-                    ? '✕ Photo Rejected'
-                    : '⏳ Photo Pending Ops'}
-                </span>
-              </div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                <Check size={11} /> Muster Done
+              </span>
             )}
           </div>
 
@@ -817,31 +872,14 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
               </div>
             </div>
 
-            <div className="flex items-center gap-1 flex-wrap justify-end">
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                activePatrol.status === 'Completed'
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${activePatrol.status === 'Completed' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
-                {activePatrol.status || 'Pending'}
-              </span>
-              {activePatrol.completedLog && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                  activePatrol.completedLog.photo_approval_status === 'Approved'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : activePatrol.completedLog.photo_approval_status === 'Rejected'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
-                }`}>
-                  {activePatrol.completedLog.photo_approval_status === 'Approved'
-                    ? '✓ Photo Approved'
-                    : activePatrol.completedLog.photo_approval_status === 'Rejected'
-                    ? '✕ Photo Rejected'
-                    : '⏳ Photo Pending Ops'}
-                </span>
-              )}
-            </div>
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+              activePatrol.status === 'Completed'
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border border-amber-200'
+            }`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${activePatrol.status === 'Completed' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
+              {activePatrol.status || 'Pending'}
+            </span>
           </div>
 
           {/* Multiple Night Patrol Checkpoints Selector Tabs */}
@@ -1026,10 +1064,6 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
               </div>
             </div>
 
-            <p className="text-[11px] bg-amber-50 text-amber-800 border border-amber-200 rounded-xl px-3 py-2 font-medium">
-              ⏳ Photo submitted for Ops Admin approval. Once approved, it will display in the app.
-            </p>
-
             <button
               onClick={() => setMusterSuccessModal(null)}
               className="w-full py-2.5 bg-[#1A2B79] hover:bg-[#121c50] text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
@@ -1069,10 +1103,6 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
                 <strong className="font-mono">{patrolSuccessModal.time}</strong>
               </p>
             </div>
-
-            <p className="text-[11px] bg-amber-50 text-amber-800 border border-amber-200 rounded-xl px-3 py-2 font-medium">
-              ⏳ Patrol photo submitted for Ops Admin approval. Once approved, it will display in the app.
-            </p>
 
             <button
               onClick={() => setPatrolSuccessModal(null)}

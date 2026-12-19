@@ -7,7 +7,7 @@ import {
 import {
   Receipt, CheckCircle2, Clock, FileText, Download,
   Upload, Plus, Building2, Calendar, FileSpreadsheet, X, Check,
-  Search, Eye, Trash2, RefreshCw, Zap, Wallet, History
+  Search, Eye, Trash2, RefreshCw, Zap, Wallet, History, Bell
 } from 'lucide-react'
 import { ClientSearchSelect } from '../components/SearchableSelect'
 
@@ -50,6 +50,7 @@ export default function OpsBilling() {
   const [uploadNotes, setUploadNotes] = useState('')
   const [uploadFileName, setUploadFileName] = useState('')
   const [uploadFileDataUrl, setUploadFileDataUrl] = useState('')
+  const [uploadReminderFreq, setUploadReminderFreq] = useState('Daily')
   const [submittingUpload, setSubmittingUpload] = useState(false)
 
   // Quick Bill Generator State
@@ -62,7 +63,9 @@ export default function OpsBilling() {
   const [quickIncludeGst, setQuickIncludeGst] = useState(true)
   const [quickIsInterstate, setQuickIsInterstate] = useState(false)
   const [quickNotes, setQuickNotes] = useState('')
+  const [quickReminderFreq, setQuickReminderFreq] = useState('Daily')
   const [submittingQuick, setSubmittingQuick] = useState(false)
+  const [sendingReminders, setSendingReminders] = useState(false)
 
   // Confirm Payment Modal State
   const [payAmount, setPayAmount] = useState('')
@@ -181,6 +184,8 @@ export default function OpsBilling() {
         includeGst: quickIncludeGst,
         isInterstate: quickIsInterstate,
         notes: quickNotes || `Monthly manpower & security billing (${quickMonth})`,
+        reminderEnabled: quickReminderFreq !== 'Off',
+        reminderFrequency: quickReminderFreq,
         createdBy: 'Operations Manager',
       })
       await loadData()
@@ -212,6 +217,8 @@ export default function OpsBilling() {
         subtotal: Number(uploadSubtotal) || 0,
         includeGst: uploadIncludeGst,
         notes: uploadNotes || `Manual uploaded bill (${uploadMonth})`,
+        reminderEnabled: uploadReminderFreq !== 'Off',
+        reminderFrequency: uploadReminderFreq,
         createdBy: 'Operations Manager',
       })
       await loadData()
@@ -257,6 +264,40 @@ export default function OpsBilling() {
       notify(`Error confirming payment: ${err.message}`)
     } finally {
       setSubmittingPayment(false)
+    }
+  }
+
+  const handleSendAllPaymentReminders = async (targetClientId?: string) => {
+    if (sendingReminders) return
+    setSendingReminders(true)
+    try {
+      const res = await api.sendAllPaymentReminders(targetClientId)
+      await loadData()
+      notify(res.message || `Sent ${res.sentCount} payment reminder(s) to client app.`)
+    } catch (err: any) {
+      notify(`Error sending payment reminders: ${err.message}`)
+    } finally {
+      setSendingReminders(false)
+    }
+  }
+
+  const handleSendInvoiceReminder = async (inv: any) => {
+    try {
+      const res = await api.sendInvoicePaymentReminder(inv.id)
+      await loadData()
+      notify(res.message || `Payment reminder sent for ${inv.invoiceNumber}.`)
+    } catch (err: any) {
+      notify(`Reminder note: ${err.message}`)
+    }
+  }
+
+  const handleUpdateReminderFreq = async (inv: any, freq: string) => {
+    try {
+      await api.updateInvoiceReminder(inv.id, { reminderEnabled: freq !== 'Off', reminderFrequency: freq })
+      setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, reminderFrequency: freq, reminderEnabled: freq !== 'Off' } : i))
+      notify(`Auto payment reminder for ${inv.invoiceNumber} set to "${freq}".`)
+    } catch (err: any) {
+      notify(`Error updating reminder cadence: ${err.message}`)
     }
   }
 
@@ -401,6 +442,15 @@ export default function OpsBilling() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={sendingReminders}
+            onClick={() => handleSendAllPaymentReminders()}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-white rounded-xl text-xs font-bold hover:bg-amber-600 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+          >
+            <Bell size={14} className={sendingReminders ? 'animate-bounce' : ''} />
+            <span>{sendingReminders ? 'Sending...' : 'Send Payment Reminders'}</span>
+          </button>
           <button
             onClick={() => openQuickBillForClient()}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 shadow-sm transition-all cursor-pointer"
@@ -628,6 +678,16 @@ export default function OpsBilling() {
                   >
                     <History size={12} /> View Previous Bills ({cInvs.length})
                   </button>
+                  {balanceDue > 0 && (
+                    <button
+                      type="button"
+                      disabled={sendingReminders}
+                      onClick={() => handleSendAllPaymentReminders(client.id)}
+                      className="w-full py-1.5 px-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Bell size={12} /> Send Payment Reminder (₹{balanceDue.toLocaleString('en-IN')})
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -717,17 +777,44 @@ export default function OpsBilling() {
                         {inv.paymentReference && (
                           <div className="text-[10px] text-gray-400 font-mono mt-0.5">Ref: {inv.paymentReference}</div>
                         )}
+                        {!isPaid && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <select
+                              value={inv.reminderFrequency || 'Daily'}
+                              onChange={e => handleUpdateReminderFreq(inv, e.target.value)}
+                              className="text-[10px] font-semibold border border-amber-200 bg-amber-50/70 text-amber-900 rounded px-1.5 py-0.5"
+                              title="Regular payment reminder frequency"
+                            >
+                              <option value="Daily">Remind Daily</option>
+                              <option value="Every 6 Hours">Every 6 Hours</option>
+                              <option value="Every 3 Days">Every 3 Days</option>
+                              <option value="Weekly">Weekly</option>
+                              <option value="Off">Reminders Off</option>
+                            </select>
+                            <span className="text-[9px] text-gray-400">{inv.reminderCount || 0}x</span>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {!isPaid && (
-                            <button
-                              type="button"
-                              onClick={() => openConfirmPaymentModal(inv)}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                            >
-                              <Wallet size={11} /> Confirm Paid
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleSendInvoiceReminder(inv)}
+                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                title="Send payment reminder notification to client app"
+                              >
+                                <Bell size={11} /> Remind
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openConfirmPaymentModal(inv)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Wallet size={11} /> Confirm Paid
+                              </button>
+                            </>
                           )}
                           {hasFile && (
                             <button
@@ -848,6 +935,16 @@ export default function OpsBilling() {
                 <label className="block font-semibold text-gray-700 mb-1">Description / Notes</label>
                 <input type="text" value={quickNotes} onChange={e => setQuickNotes(e.target.value)} placeholder="Monthly security & housekeeping deployment charges" className="w-full border border-gray-200 rounded-lg p-2" />
               </div>
+              <div className="col-span-2">
+                <label className="block font-semibold text-gray-700 mb-1">Client Payment Reminder Schedule</label>
+                <select value={quickReminderFreq} onChange={e => setQuickReminderFreq(e.target.value)} className="w-full border border-gray-200 rounded-lg p-2 font-semibold bg-white">
+                  <option value="Daily">Daily Payment Reminder (Recommended)</option>
+                  <option value="Every 6 Hours">Every 6 Hours</option>
+                  <option value="Every 3 Days">Every 3 Days</option>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Off">Off</option>
+                </select>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t">
@@ -927,6 +1024,16 @@ export default function OpsBilling() {
               <div className="col-span-2">
                 <label className="block font-semibold text-gray-700 mb-1">Notes</label>
                 <input type="text" value={uploadNotes} onChange={e => setUploadNotes(e.target.value)} placeholder="Optional remarks visible to client" className="w-full border border-gray-200 rounded-lg p-2" />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-semibold text-gray-700 mb-1">Client Payment Reminder Schedule</label>
+                <select value={uploadReminderFreq} onChange={e => setUploadReminderFreq(e.target.value)} className="w-full border border-gray-200 rounded-lg p-2 font-semibold bg-white">
+                  <option value="Daily">Daily Payment Reminder (Recommended)</option>
+                  <option value="Every 6 Hours">Every 6 Hours</option>
+                  <option value="Every 3 Days">Every 3 Days</option>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Off">Off</option>
+                </select>
               </div>
             </div>
 

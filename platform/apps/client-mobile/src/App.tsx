@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { api } from '@mock/mockData';
 import Login, { type UserPersona } from './pages/Login';
 import EmployeeMobileLayout from './components/EmployeeMobileLayout';
 import IntegrationsDrawer from './components/IntegrationsDrawer';
+import NotificationsSheet from './components/NotificationsSheet';
+import { requestAppNotificationPermission, triggerDeviceAppNotification } from './utils/appNotifications';
 
 // Field Staff Pages
 import DutyHome from './pages/DutyHome';
@@ -32,10 +35,73 @@ export default function App() {
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [liveBanner, setLiveBanner] = useState<any | null>(null);
+  const seenNotificationIds = useRef<Set<string>>(new Set());
+
+  const resolveRecipient = (user: any) => {
+    const p: UserPersona = user?.persona || 'client';
+    if (p === 'client') {
+      return { recipientType: 'client', recipientId: user?.clientId || user?.id || '' };
+    }
+    if (p === 'operations') {
+      return { recipientType: 'operations', recipientId: 'OPS' };
+    }
+    return {
+      recipientType: 'employee',
+      recipientId: user?.employeeId || user?.id || user?.employeeCode || '',
+    };
+  };
+
+  const fetchUserNotifications = async (userObj: any) => {
+    if (!userObj) return;
+    const { recipientType, recipientId } = resolveRecipient(userObj);
+    try {
+      const data = await api.getNotifications({ recipientId, recipientType, limit: 40 });
+      const list = Array.isArray(data) ? data : [];
+      setNotifications(list);
+
+      const newUnread = list.filter((n: any) => !n.read && !seenNotificationIds.current.has(n.id));
+      list.forEach((n: any) => seenNotificationIds.current.add(n.id));
+      if (newUnread.length > 0) {
+        const latest = newUnread[0];
+        setLiveBanner(latest);
+        triggerDeviceAppNotification(latest.title, latest.message);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
+    requestAppNotificationPermission();
+    fetchUserNotifications(currentUser);
+    const timer = setInterval(() => fetchUserNotifications(currentUser), 25000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, currentUser, refreshKey]);
+
+  const handleMarkRead = async (id: string) => {
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    if (liveBanner?.id === id) setLiveBanner(null);
+    try {
+      await api.markNotificationRead(id, true);
+    } catch {}
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!currentUser) return;
+    const { recipientType, recipientId } = resolveRecipient(currentUser);
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    setLiveBanner(null);
+    try {
+      await api.markAllNotificationsRead({ recipientType, recipientId });
+    } catch {}
+  };
 
   const handleRefresh = () => {
     setIsRefreshing(true);
     setRefreshKey((k) => k + 1);
+    if (currentUser) fetchUserNotifications(currentUser);
     setTimeout(() => setIsRefreshing(false), 600);
   };
 
@@ -71,6 +137,10 @@ export default function App() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     setCurrentUser(null);
+    setNotifications([]);
+    setShowNotifications(false);
+    setLiveBanner(null);
+    seenNotificationIds.current = new Set();
     setActiveTab('client-dashboard');
   };
 
@@ -95,6 +165,15 @@ export default function App() {
         onOpenIntegrations={() => setShowIntegrations(true)}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
+        unreadNotificationsCount={notifications.filter((n) => !n.read).length}
+        onOpenNotifications={() => setShowNotifications(true)}
+        liveNotificationBanner={liveBanner}
+        onDismissNotificationBanner={() => setLiveBanner(null)}
+        onClickNotificationBanner={(n) => {
+          handleMarkRead(n.id);
+          if (n.actionTab) setActiveTab(n.actionTab);
+          else setShowNotifications(true);
+        }}
       >
         <div key={`${activeTab}_${refreshKey}`}>
         {/* 1. FIELD STAFF PERSONA */}
@@ -171,6 +250,16 @@ export default function App() {
 
       {/* 3rd-Party Diagnostics & API Keys Modal */}
       <IntegrationsDrawer isOpen={showIntegrations} onClose={() => setShowIntegrations(false)} />
+
+      {/* App Notifications & Reminders Center */}
+      <NotificationsSheet
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        notifications={notifications}
+        onMarkRead={handleMarkRead}
+        onMarkAllRead={handleMarkAllRead}
+        onNavigateTab={setActiveTab}
+      />
     </>
   );
 }

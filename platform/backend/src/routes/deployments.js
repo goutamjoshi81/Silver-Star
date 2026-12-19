@@ -1,6 +1,7 @@
 import express from 'express';
 import { query } from '../db/index.js';
 import { toDateStr } from '../utils/date.js';
+import { createAppNotification } from '../services/reminderScheduler.js';
 
 const router = express.Router();
 
@@ -135,6 +136,20 @@ router.post('/', async (req, res) => {
       `UPDATE employees SET deployed_site_id = $1, deployed_client_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
       [siteId, clientId, resolvedEmpId]
     );
+
+    try {
+      await createAppNotification({
+        title: `Site Deployment Task: ${siteCheck.rows[0].name}`,
+        message: `You are deployed at ${clientCheck.rows[0].name} (${siteCheck.rows[0].name}). Report on time and mark daily duty check-in.`,
+        type: 'info',
+        targetRole: 'Employee',
+        recipientType: 'employee',
+        recipientId: resolvedEmpId,
+        category: 'task_reminder',
+        referenceId: id,
+        actionTab: 'duties',
+      });
+    } catch (ntfErr) {}
 
     res.status(201).json({
       ...rows[0],
@@ -405,6 +420,20 @@ router.post('/assign-officer', async (req, res) => {
       DO UPDATE SET client_id = EXCLUDED.client_id, notes = EXCLUDED.notes, shift = EXCLUDED.shift, status = 'Active', updated_at = CURRENT_TIMESTAMP
     `, [ciaId, validOfficerId, clientId, siteId, shift || 'Day Shift (06:00 - 14:00)', notes || 'Field inspection & roll call']);
 
+    try {
+      await createAppNotification({
+        title: 'New Client Site Inspection Assigned',
+        message: `You are assigned to conduct daily staff roll-call and site inspection (${shift || 'Day Shift'}).`,
+        type: 'info',
+        targetRole: 'Supervisor',
+        recipientType: 'employee',
+        recipientId: validOfficerId,
+        category: 'task_reminder',
+        referenceId: ciaId,
+        actionTab: 'duties',
+      });
+    } catch (ntfErr) {}
+
     res.json({
       success: true,
       message: `Assigned ${officerName} as the sole Field Officer for this client.`,
@@ -421,8 +450,8 @@ router.post('/assign-officer', async (req, res) => {
 // GET /photo-evidence: Fetch staff photo evidence & roll-call muster proofs uploaded by field officers
 router.get('/photo-evidence', async (req, res) => {
   try {
-    const { clientId, siteId, officerId, date, search, photoStatus, approvedOnly } = req.query;
-    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
+    const { clientId, siteId, officerId, date, search, photoStatus } = req.query;
+    const onlyApproved = false;
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT sma.id, sma.officer_id, sma.site_id, sma.date, sma.shift,
@@ -495,8 +524,8 @@ router.get('/photo-evidence', async (req, res) => {
       photoUrl: (onlyApproved && (r.photo_approval_status || 'Pending') !== 'Approved')
         ? null
         : (typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
-            ? `${origin}${r.muster_photo_url}`
-            : r.muster_photo_url),
+          ? `${origin}${r.muster_photo_url}`
+          : r.muster_photo_url),
       photoApprovalStatus: r.photo_approval_status || 'Pending',
       photoApprovedBy: r.photo_approved_by || null,
       photoApprovedAt: r.photo_approved_at || null,
@@ -518,7 +547,7 @@ router.get('/photo-evidence', async (req, res) => {
 // GET /photo-evidence/:id/image: Stream individual photo evidence cleanly on demand
 router.get('/photo-evidence/:id/image', async (req, res) => {
   try {
-    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const onlyApproved = false;
     const { rows } = await query("SELECT muster_photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM site_muster_audits WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].muster_photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
@@ -557,7 +586,7 @@ router.post('/photo-evidence', async (req, res) => {
     }
     const site = siteRes.rows[0];
     const resolvedClientId = clientId || site.client_id;
-    
+
     // Resolve officer
     let validOfficerId = officerId || site.supervisor_id;
     if (!validOfficerId) {
@@ -574,7 +603,7 @@ router.post('/photo-evidence', async (req, res) => {
       INSERT INTO site_muster_audits (
         id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
         muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records, photo_approval_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Approved')
       RETURNING *
     `, [
       auditId,

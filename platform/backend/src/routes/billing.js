@@ -1,6 +1,7 @@
 import express from 'express';
 import { query } from '../db/index.js';
 import { toDateStr } from '../utils/date.js';
+import { createAppNotification, runClientPaymentReminders } from '../services/reminderScheduler.js';
 
 const router = express.Router();
 
@@ -16,7 +17,11 @@ async function ensureBillingColumns() {
       ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(14, 2) DEFAULT 0.00,
       ADD COLUMN IF NOT EXISTS payment_mode VARCHAR(50),
       ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(120),
-      ADD COLUMN IF NOT EXISTS created_by VARCHAR(100);
+      ADD COLUMN IF NOT EXISTS created_by VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS reminder_enabled BOOLEAN DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS reminder_frequency VARCHAR(30) DEFAULT 'Daily',
+      ADD COLUMN IF NOT EXISTS last_reminded_at TIMESTAMP WITH TIME ZONE,
+      ADD COLUMN IF NOT EXISTS reminder_count INTEGER DEFAULT 0;
   `);
   billingColumnsEnsured = true;
 }
@@ -59,6 +64,10 @@ function formatInvoice(r) {
     paymentMode: r.payment_mode || null,
     paymentReference: r.payment_reference || null,
     createdBy: r.created_by || null,
+    reminderEnabled: r.reminder_enabled !== false,
+    reminderFrequency: r.reminder_frequency || 'Daily',
+    lastRemindedAt: r.last_reminded_at || null,
+    reminderCount: Number(r.reminder_count || 0),
     createdAt: r.created_at,
   };
 }
@@ -215,14 +224,17 @@ router.post('/invoices', async (req, res) => {
     const paidAmount = initialStatus === 'Paid' ? totalAmount : Math.max(0, parseFloat(b.paidAmount || 0));
     const paymentDate = initialStatus === 'Paid' ? (b.paymentDate || invoiceDate) : (b.paymentDate || null);
 
+    const reminderEnabled = b.reminderEnabled !== false && b.reminderFrequency !== 'Off';
+    const reminderFrequency = b.reminderFrequency || 'Daily';
+
     const { rows } = await query(
       `INSERT INTO gst_invoices (
         id, invoice_number, client_id, contract_id, invoice_date, due_date,
         billing_period_start, billing_period_end, billing_month, bill_type, file_name, notes,
         subtotal, cgst_rate, cgst_amount, sgst_rate, sgst_amount, igst_rate, igst_amount,
         total_amount, paid_amount, payment_date, payment_mode, payment_reference, created_by,
-        status, gst_bill_file_url
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+        status, gst_bill_file_url, reminder_enabled, reminder_frequency
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
       RETURNING *`,
       [
         id,
@@ -252,6 +264,8 @@ router.post('/invoices', async (req, res) => {
         b.createdBy || null,
         initialStatus,
         b.gstBillFileUrl || null,
+        reminderEnabled,
+        reminderFrequency,
       ]
     );
 
@@ -262,6 +276,27 @@ router.post('/invoices', async (req, res) => {
        WHERE inv.id = $1`,
       [rows[0].id]
     );
+
+    // Send instant app notification to Corporate Client for pending bills
+    if (initialStatus !== 'Paid') {
+      try {
+        const balance = Math.max(0, +(totalAmount - paidAmount).toFixed(2));
+        await createAppNotification({
+          title: `New Bill Issued: ${invoiceNumber}`,
+          message: `Bill for ₹${balance.toLocaleString('en-IN')} (${b.billingMonth || invoiceDate}) due on ${dueDate}. Regular payment reminders are set (${reminderFrequency}).`,
+          type: 'info',
+          targetRole: 'Client',
+          recipientType: 'client',
+          recipientId: b.clientId,
+          category: 'payment_reminder',
+          referenceId: id,
+          actionTab: 'client-billing',
+          metadata: { invoiceId: id, invoiceNumber, balanceAmount: balance, dueDate },
+        });
+      } catch (ntfErr) {
+        console.warn('Could not send new bill notification:', ntfErr.message);
+      }
+    }
 
     res.status(201).json(formatInvoice(joined.rows[0] || rows[0]));
   } catch (err) {
@@ -341,6 +376,82 @@ async function handleConfirmPayment(req, res) {
 router.patch('/invoices/:id/payment', handleConfirmPayment);
 router.put('/invoices/:id/payment', handleConfirmPayment);
 router.post('/invoices/:id/confirm-payment', handleConfirmPayment);
+
+// Configure regular payment reminder schedule on an invoice
+router.patch('/invoices/:id/reminder', async (req, res) => {
+  try {
+    await ensureBillingColumns();
+    const { id } = req.params;
+    const { reminderEnabled, reminderFrequency } = req.body || {};
+    const validFreqs = ['Every 6 Hours', 'Daily', 'Every 3 Days', 'Weekly', 'Off'];
+    const safeFreq = validFreqs.includes(reminderFrequency) ? reminderFrequency : undefined;
+    const enabledVal = reminderFrequency === 'Off'
+      ? false
+      : reminderEnabled !== undefined
+      ? Boolean(reminderEnabled)
+      : undefined;
+
+    const { rows } = await query(
+      `UPDATE gst_invoices
+       SET reminder_enabled = COALESCE($1::boolean, reminder_enabled),
+           reminder_frequency = COALESCE($2::varchar, reminder_frequency)
+       WHERE id = $3
+       RETURNING *`,
+      [enabledVal !== undefined ? enabledVal : null, safeFreq || null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    const joined = await query(
+      `SELECT inv.*, c.name as client_name, c.address as client_address, c.phone as client_phone
+       FROM gst_invoices inv JOIN clients c ON inv.client_id = c.id WHERE inv.id = $1`,
+      [id]
+    );
+    res.json({ success: true, invoice: formatInvoice(joined.rows[0] || rows[0]) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Send immediate payment reminder for a specific invoice
+router.post('/invoices/:id/send-reminder', async (req, res) => {
+  try {
+    await ensureBillingColumns();
+    const { sentCount } = await runClientPaymentReminders({ force: true, invoiceId: req.params.id });
+    if (sentCount === 0) {
+      return res.status(400).json({ error: 'No pending balance found for this invoice' });
+    }
+    const updated = await query(
+      `SELECT inv.*, c.name as client_name, c.address as client_address, c.phone as client_phone
+       FROM gst_invoices inv JOIN clients c ON inv.client_id = c.id WHERE inv.id = $1`,
+      [req.params.id]
+    );
+    res.json({
+      success: true,
+      sentCount,
+      message: 'Payment reminder notification dispatched to client app.',
+      invoice: formatInvoice(updated.rows[0]),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Send payment reminders to all clients (or a specific client) with pending invoices
+router.post('/send-payment-reminders', async (req, res) => {
+  try {
+    await ensureBillingColumns();
+    const { clientId } = req.body || {};
+    const { sentCount } = await runClientPaymentReminders({ force: true, clientId: clientId || null });
+    res.json({
+      success: true,
+      sentCount,
+      message: `Sent ${sentCount} payment reminder notification(s) to client portal/app.`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // DELETE invoice
 router.delete('/invoices/:id', async (req, res) => {

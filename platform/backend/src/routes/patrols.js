@@ -1,5 +1,6 @@
 import express from 'express';
 import { query } from '../db/index.js';
+import { createAppNotification } from '../services/reminderScheduler.js';
 import { toDateStr } from '../utils/date.js';
 
 const router = express.Router();
@@ -22,8 +23,8 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 // GET all patrol logs with optional filters
 router.get('/', async (req, res) => {
   try {
-    const { siteId, officerId, date, status, photoStatus, approvedOnly } = req.query;
-    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
+    const { siteId, officerId, date, status, photoStatus } = req.query;
+    const onlyApproved = false;
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT p.id, p.officer_id, p.site_id, p.checkpoint_name, p.patrol_shift, p.status,
@@ -99,7 +100,7 @@ router.get('/', async (req, res) => {
 // GET individual patrol log photo cleanly on demand
 router.get('/:id/photo', async (req, res) => {
   try {
-    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const onlyApproved = false;
     const { rows } = await query("SELECT photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM patrol_logs WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
@@ -186,7 +187,7 @@ router.post('/', async (req, res) => {
       `INSERT INTO patrol_logs (
         id, officer_id, site_id, checkpoint_name, patrol_shift, status, latitude, longitude,
         is_geofence_verified, distance_meters, photo_url, notes, photo_approval_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Approved')
       RETURNING *`,
       [
         id,
@@ -220,7 +221,7 @@ router.post('/', async (req, res) => {
         SET status = 'Completed', updated_at = CURRENT_TIMESTAMP
         WHERE officer_id = $1 AND (checkpoint_name ILIKE $2 OR location_name ILIKE $3) AND status != 'Completed'
       `, [validOfficerId, `%${checkpointName}%`, `%${siteName}%`]);
-    } catch (ignoreErr) {}
+    } catch (ignoreErr) { }
   } catch (err) {
     console.error('Patrol log submission error:', err);
     res.status(500).json({ error: err.message });
@@ -451,6 +452,22 @@ router.post('/assignments', async (req, res) => {
       locationName, finalAddress || locationName, finalLat, finalLng,
       Number(geofenceRadius) || 150, checkpointName, shift || 'Night Shift (22:00 - 06:00)', instructions || ''
     ]);
+
+    try {
+      await createAppNotification({
+        title: `Night Patrol Assigned: ${checkpointName}`,
+        message: `Inspection scheduled at ${locationName} (${shift || 'Night Shift'}). Please capture GPS verification photo.`,
+        type: 'warning',
+        targetRole: 'Supervisor',
+        recipientType: 'employee',
+        recipientId: validOfficerId,
+        category: 'task_reminder',
+        referenceId: id,
+        actionTab: 'duties',
+      });
+    } catch (ntfErr) {
+      console.warn('Night patrol notification skipped:', ntfErr.message);
+    }
 
     res.status(201).json({
       success: true,

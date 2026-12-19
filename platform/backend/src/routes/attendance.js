@@ -23,8 +23,8 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 // GET attendance with date, client, search, and sorting filters
 router.get('/', async (req, res) => {
   try {
-    const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed, approvedOnly } = req.query;
-    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
+    const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed } = req.query;
+    const onlyApproved = false;
     let sql = `
       SELECT a.id, a.employee_id, a.site_id, a.client_id, a.date, a.punch_in, a.punch_out,
              a.status, a.gps_verified, a.punch_in_latitude, a.punch_in_longitude, a.punch_type,
@@ -437,7 +437,7 @@ router.post('/punch', async (req, res) => {
       const id = `ATT${Date.now().toString().slice(-6)}`;
       const { rows } = await query(
         `INSERT INTO attendance (id, employee_id, site_id, date, punch_in, status, gps_verified, punch_type, accuracy, geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, photo_approval_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Pending')
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Approved')
          RETURNING *`,
         [
           id,
@@ -574,7 +574,7 @@ router.post('/field-muster', async (req, res) => {
       `INSERT INTO site_muster_audits (
         id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
         muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records, photo_approval_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Approved')
       RETURNING *`,
       [
         auditId,
@@ -606,7 +606,7 @@ router.post('/field-muster', async (req, res) => {
           id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
           geofence_status, punch_in_latitude, punch_in_longitude, selfie_url,
           marked_by_officer_id, audit_id, muster_photo_url, photo_approval_status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Field Officer Muster', $9, $10, $11, $12, $13, $14, $15, 'Pending')
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Field Officer Muster', $9, $10, $11, $12, $13, $14, $15, 'Approved')
         ON CONFLICT (employee_id, date) DO UPDATE SET
           site_id = EXCLUDED.site_id,
           client_id = COALESCE(EXCLUDED.client_id, attendance.client_id),
@@ -647,7 +647,7 @@ router.post('/field-muster', async (req, res) => {
       `INSERT INTO attendance (
         id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
         geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, audit_id, muster_photo_url, photo_approval_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'Present', $7, 'Field Officer Check-In', $8, $9, $10, $11, $12, $13, 'Pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'Present', $7, 'Field Officer Check-In', $8, $9, $10, $11, $12, $13, 'Approved')
       ON CONFLICT (employee_id, date) DO UPDATE SET
         status = 'Present',
         punch_in = COALESCE(attendance.punch_in, EXCLUDED.punch_in),
@@ -698,8 +698,8 @@ router.post('/field-muster', async (req, res) => {
 // GET all Field Officer Site Muster Audits
 router.get('/field-muster', async (req, res) => {
   try {
-    const { siteId, date, officerId, photoStatus, approvedOnly } = req.query;
-    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
+    const { siteId, date, officerId, photoStatus } = req.query;
+    const onlyApproved = false;
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT sma.id, sma.officer_id, sma.site_id, sma.client_id, sma.date, sma.shift,
@@ -822,7 +822,7 @@ router.patch('/field-muster/:id/photo-approval', async (req, res) => {
 // GET individual site muster audit photo cleanly on demand
 router.get('/field-muster/:id/photo', async (req, res) => {
   try {
-    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const onlyApproved = false;
     const { rows } = await query("SELECT muster_photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM site_muster_audits WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].muster_photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
@@ -904,15 +904,13 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       `, [s.id]);
       const staffList = staffRes.rows;
 
-      // Check if audit done today (hide unapproved photo URL in mobile app until Ops Admin approves)
+      // Check if audit done today
       const todayAudit = await query(
         `SELECT id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
                 latitude, longitude, is_geofence_verified, distance_meters, notes, created_at,
-                COALESCE(photo_approval_status, 'Pending') AS photo_approval_status,
+                COALESCE(photo_approval_status, 'Approved') AS photo_approval_status,
                 photo_approved_by, photo_approved_at,
-                CASE WHEN COALESCE(photo_approval_status, 'Pending') = 'Approved'
-                     THEN ('/api/attendance/field-muster/' || id || '/photo')
-                     ELSE NULL END AS muster_photo_url
+                ('/api/attendance/field-muster/' || id || '/photo') AS muster_photo_url
          FROM site_muster_audits WHERE site_id = $1 AND date = CURRENT_DATE ORDER BY created_at DESC LIMIT 1`,
         [s.id]
       );
@@ -950,15 +948,13 @@ router.get('/officer-duties/:officerId', async (req, res) => {
 
     const assignedPatrols = [];
     for (const r of patrolsRes.rows) {
-      // Check if patrol was submitted for this assignment today (hide unapproved photo URL in mobile app)
+      // Check if patrol was submitted for this assignment today
       const checkLog = await query(
         `SELECT id, officer_id, site_id, checkpoint_name, patrol_shift, status, latitude, longitude,
                 is_geofence_verified, distance_meters, notes, created_at,
-                COALESCE(photo_approval_status, 'Pending') AS photo_approval_status,
+                COALESCE(photo_approval_status, 'Approved') AS photo_approval_status,
                 photo_approved_by, photo_approved_at,
-                CASE WHEN COALESCE(photo_approval_status, 'Pending') = 'Approved'
-                     THEN ('/api/patrols/' || id || '/photo')
-                     ELSE NULL END AS photo_url
+                ('/api/patrols/' || id || '/photo') AS photo_url
          FROM patrol_logs 
          WHERE (officer_id = $1 OR officer_id = $2) 
            AND (checkpoint_name ILIKE $3 OR site_id = $4)
@@ -1045,7 +1041,7 @@ router.patch('/:id/photo-approval', async (req, res) => {
 router.get('/:id/photo', async (req, res) => {
   try {
     const { id } = req.params;
-    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const onlyApproved = false;
     const type = req.query.type === 'muster' ? 'muster_photo_url' : 'selfie_url';
     const { rows } = await query(`SELECT ${type} AS photo_data, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM attendance WHERE id = $1 LIMIT 1`, [id]);
     if (rows.length === 0 || !rows[0].photo_data) {

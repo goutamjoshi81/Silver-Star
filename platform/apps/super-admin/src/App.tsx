@@ -17,6 +17,7 @@ const Reports = lazy(() => import('./pages/Reports'))
 const Billing = lazy(() => import('./pages/Billing'))
 const UserRoles = lazy(() => import('./pages/UserRoles'))
 const Notifications = lazy(() => import('./pages/Notifications'))
+const TaskReminders = lazy(() => import('./pages/TaskReminders'))
 const Settings = lazy(() => import('./pages/Settings'))
 const ServicesManagement = lazy(() => import('./pages/ServicesManagement'))
 const EmployeeVerificationPage = lazy(() => import('./pages/EmployeeVerificationPage'))
@@ -36,6 +37,7 @@ const KNOWN_APP_ROUTES = [
   '/reports',
   '/billing',
   '/user-roles',
+  '/tasks',
   '/notifications',
   '/settings',
 ]
@@ -107,6 +109,7 @@ export default function App() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/user-roles" element={<UserRoles />} />
+          <Route path="/tasks" element={<TaskReminders />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/verify/:id" element={<EmployeeVerificationPage />} />

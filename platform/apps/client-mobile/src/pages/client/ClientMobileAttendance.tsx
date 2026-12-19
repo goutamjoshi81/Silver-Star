@@ -24,7 +24,7 @@ export default function ClientMobileAttendance({ currentUser }: ClientMobileAtte
   const loadAttendance = () => {
     setLoading(true);
     const targetClientId = currentUser?.clientId || currentUser?.id;
-    api.getAttendance({ clientId: targetClientId, date: selectedDate, approvedOnly: true })
+    api.getAttendance({ clientId: targetClientId, date: selectedDate })
       .then((data) => {
         setRecords((Array.isArray(data) ? data : []).filter((r: any) => !r.isFieldOfficer));
         setLoading(false);
@@ -123,29 +123,15 @@ export default function ClientMobileAttendance({ currentUser }: ClientMobileAtte
                   </span>
                 )}
                 <p className="text-[9px] text-slate-400 font-mono">Status: {rec.status || 'Present'}</p>
-                {(() => {
-                  const approvalStatus = rec.photoApprovalStatus || 'Pending';
-                  const approvedPhoto = approvalStatus === 'Approved' ? (rec.musterPhotoUrl || rec.selfieUrl) : null;
-                  if (approvedPhoto) {
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedPhoto(approvedPhoto)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-[#1A2B79] font-bold text-[9px] cursor-pointer"
-                      >
-                        <Camera size={10} /> View Proof
-                      </button>
-                    );
-                  }
-                  if (rec.punchIn) {
-                    return (
-                      <span className="inline-block text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                        {approvalStatus === 'Rejected' ? 'Photo Rejected' : 'Pending Ops Approval'}
-                      </span>
-                    );
-                  }
-                  return null;
-                })()}
+                {(rec.musterPhotoUrl || rec.selfieUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPhoto(rec.musterPhotoUrl || rec.selfieUrl)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-[#1A2B79] font-bold text-[9px] cursor-pointer"
+                  >
+                    <Camera size={10} /> View Proof
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -158,7 +144,7 @@ export default function ClientMobileAttendance({ currentUser }: ClientMobileAtte
             <div className="p-3 bg-slate-900 text-white flex items-center justify-between">
               <span className="font-bold text-xs flex items-center gap-1.5">
                 <Camera size={14} className="text-[#26BCEE]" />
-                Ops-Approved Photo Proof
+                Attendance Photo Proof
               </span>
               <button type="button" onClick={() => setSelectedPhoto(null)} className="text-gray-400 hover:text-white p-1">
                 <X size={18} />

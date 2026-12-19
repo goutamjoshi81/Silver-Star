@@ -1,5 +1,6 @@
 import express from 'express';
 import { query } from '../db/index.js';
+import { formatNotification } from '../services/reminderScheduler.js';
 
 const router = express.Router();
 
@@ -66,16 +67,24 @@ router.get('/kpis', async (req, res) => {
 
 router.get('/notifications', async (req, res) => {
   try {
-    const { role } = req.query;
-    let sql = 'SELECT * FROM notifications';
+    const { role, recipientId, recipientType } = req.query;
+    let sql = 'SELECT * FROM notifications WHERE 1=1';
     const params = [];
+    if (recipientId) {
+      params.push(recipientId);
+      sql += ` AND (recipient_type = 'all' OR recipient_id = $${params.length} OR recipient_id = 'ALL')`;
+    }
+    if (recipientType) {
+      params.push(recipientType);
+      sql += ` AND (recipient_type = 'all' OR recipient_type = $${params.length})`;
+    }
     if (role) {
       params.push(role);
-      sql += ' WHERE target_role IS NULL OR target_role = $1';
+      sql += ` AND (target_role IS NULL OR target_role ILIKE $${params.length})`;
     }
-    sql += ' ORDER BY created_at DESC LIMIT 20';
+    sql += ' ORDER BY created_at DESC LIMIT 50';
     const { rows } = await query(sql, params);
-    res.json(rows);
+    res.json(rows.map(formatNotification));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

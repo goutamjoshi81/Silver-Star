@@ -480,6 +480,8 @@ export const api = {
     paymentMode?: string;
     paymentReference?: string;
     createdBy?: string;
+    reminderEnabled?: boolean;
+    reminderFrequency?: string;
   }) => request<any>('/billing/invoices', { method: 'POST', body: JSON.stringify(data) }),
   confirmInvoicePayment: (
     id: string,
@@ -495,6 +497,21 @@ export const api = {
     request<{ success: boolean; message: string; invoice: any }>(`/billing/invoices/${encodeURIComponent(id)}/confirm-payment`, {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+  updateInvoiceReminder: (id: string, data: { reminderEnabled?: boolean; reminderFrequency?: string }) =>
+    request<{ success: boolean; invoice: any }>(`/billing/invoices/${encodeURIComponent(id)}/reminder`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  sendInvoicePaymentReminder: (id: string) =>
+    request<{ success: boolean; sentCount: number; message: string; invoice: any }>(
+      `/billing/invoices/${encodeURIComponent(id)}/send-reminder`,
+      { method: 'POST' }
+    ),
+  sendAllPaymentReminders: (clientId?: string) =>
+    request<{ success: boolean; sentCount: number; message: string }>('/billing/send-payment-reminders', {
+      method: 'POST',
+      body: JSON.stringify({ clientId }),
     }),
   deleteInvoice: (id: string) =>
     request<{ success: boolean }>(`/billing/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -572,8 +589,80 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ status, notes }),
     }),
-  getNotifications: (role?: string) =>
-    request<any[]>(`/dashboard/notifications${role ? `?role=${role}` : ''}`),
+  getNotifications: (params?: string | { role?: string; recipientId?: string; recipientType?: string; category?: string; unreadOnly?: boolean; limit?: number }) => {
+    if (!params) return request<any[]>('/notifications');
+    if (typeof params === 'string') return request<any[]>(`/notifications?role=${encodeURIComponent(params)}`);
+    const cleanParams: Record<string, string> = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) cleanParams[k] = String(v);
+    });
+    const q = new URLSearchParams(cleanParams).toString();
+    return request<any[]>(`/notifications${q ? `?${q}` : ''}`);
+  },
+  markNotificationRead: (id: string, read = true) =>
+    request<{ success: boolean; notification: any }>(`/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'PATCH',
+      body: JSON.stringify({ read }),
+    }),
+  markAllNotificationsRead: (params?: { recipientId?: string; recipientType?: string }) =>
+    request<{ success: boolean }>('/notifications/mark-all-read', {
+      method: 'POST',
+      body: JSON.stringify(params || {}),
+    }),
+  broadcastNotification: (data: {
+    targetScope: 'all' | 'all_employees' | 'all_clients' | 'employee' | 'client' | 'operations';
+    recipientId?: string;
+    title: string;
+    message: string;
+    type?: 'info' | 'warning' | 'error' | 'success';
+    category?: string;
+    actionTab?: string;
+  }) =>
+    request<{ success: boolean; sentCount: number; message: string }>('/notifications/broadcast', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Employee Tasks & Automated Task Reminders
+  getEmployeeTasks: (params?: { employeeId?: string; status?: string }) => {
+    const cleanParams: Record<string, string> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) cleanParams[k] = String(v);
+      });
+    }
+    const q = new URLSearchParams(cleanParams).toString();
+    return request<any[]>(`/notifications/tasks${q ? `?${q}` : ''}`);
+  },
+  createEmployeeTask: (data: {
+    assignTo?: 'single' | 'all_employees' | 'field_officers';
+    employeeId?: string;
+    title: string;
+    description?: string;
+    clientId?: string;
+    siteId?: string;
+    priority?: 'High' | 'Medium' | 'Low';
+    dueDate?: string;
+    dueTime?: string;
+    reminderFrequency?: string;
+    assignedBy?: string;
+  }) =>
+    request<{ success: boolean; count: number; message: string; tasks: any[] }>('/notifications/tasks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateEmployeeTask: (id: string, data: any) =>
+    request<{ success: boolean; task: any }>(`/notifications/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteEmployeeTask: (id: string) =>
+    request<{ success: boolean }>(`/notifications/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  sendEmployeeTaskReminders: (employeeId?: string) =>
+    request<{ success: boolean; sentCount: number; message: string }>('/notifications/tasks/send-reminders', {
+      method: 'POST',
+      body: JSON.stringify({ employeeId }),
+    }),
 
   // Field Officers & Site Appointments
   getFieldOfficers: () => request<any[]>('/field-officers'),

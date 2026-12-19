@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { api } from '@mock/mockData'
 import {
   LayoutDashboard, ClipboardList, Clock, Radio, AlertTriangle, FileText,
-  Truck, Receipt, LogOut, ChevronLeft, ChevronRight, Menu, Building2, Users, Moon
+  Truck, Receipt, LogOut, ChevronLeft, ChevronRight, Menu, Building2, Users, Moon, Bell, CheckSquare
 } from 'lucide-react'
 
 const navGroups = [
@@ -27,14 +28,16 @@ const navGroups = [
     title: 'Workforce & Logs',
     items: [
       { icon: Users, label: 'Staff & Employees', path: '/employees' },
+      { icon: CheckSquare, label: 'Tasks & Reminders', path: '/tasks' },
       { icon: AlertTriangle, label: 'Incident Management', path: '/incidents' },
       { icon: FileText, label: 'Daily Work Reports', path: '/daily-reports' },
     ],
   },
   {
-    title: 'Commercial',
+    title: 'Commercial & Alerts',
     items: [
       { icon: Receipt, label: 'Client Billing', path: '/billing' },
+      { icon: Bell, label: 'App Notifications', path: '/notifications' },
     ],
   },
 ]
@@ -44,7 +47,19 @@ const flatNavItems = navGroups.flatMap(g => g.items)
 export default function Layout({ children, onLogout }: { children: ReactNode; onLogout: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const location = useLocation()
+
+  useEffect(() => {
+    const fetchUnread = () => {
+      api.getNotifications({ unreadOnly: true, limit: 30 })
+        .then(res => setUnreadCount(Array.isArray(res) ? res.length : 0))
+        .catch(() => {})
+    }
+    fetchUnread()
+    const timer = setInterval(fetchUnread, 30000)
+    return () => clearInterval(timer)
+  }, [location.pathname])
   const currentPage = flatNavItems.find(n => n.path === location.pathname)?.label || 'Operations'
   const currentGroup = navGroups.find(g => g.items.some(i => i.path === location.pathname))?.title || 'Operations'
 
@@ -122,6 +137,12 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
             <p className="text-[11px] text-slate-400 truncate">Operations Management Panel · Silver Star FM</p>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
+            <Link to="/notifications" className="relative text-slate-500 hover:text-[#202B75] p-2 rounded-lg hover:bg-slate-100 transition-colors" title="App Notifications">
+              <Bell size={18} />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
+              )}
+            </Link>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 bg-[#202B75] rounded-full flex items-center justify-center shadow-xs"><span className="text-white text-xs font-bold">OM</span></div>
               <div className="hidden sm:block leading-tight"><p className="text-xs font-semibold text-slate-800">Ops Manager</p><p className="text-[10px] text-slate-400">Operations</p></div>

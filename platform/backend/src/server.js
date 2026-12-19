@@ -20,6 +20,8 @@ import teamRoutes from './routes/team.js';
 import websiteRoutes from './routes/website.js';
 import fieldOfficersRoutes from './routes/fieldOfficers.js';
 import geocodeRoutes from './routes/geocode.js';
+import notificationRoutes from './routes/notifications.js';
+import { startReminderScheduler } from './services/reminderScheduler.js';
 
 dotenv.config();
 
@@ -69,6 +71,7 @@ app.use('/api/team', teamRoutes);
 app.use('/api/website', websiteRoutes);
 app.use('/api/field-officers', fieldOfficersRoutes);
 app.use('/api/geocode', geocodeRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {
@@ -89,6 +92,7 @@ async function startServer() {
   try {
     // Verify DB & Run migrations
     await runMigrations();
+    startReminderScheduler();
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`====================================================`);

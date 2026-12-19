@@ -17,6 +17,11 @@ interface LayoutProps {
   onOpenIntegrations?: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  unreadNotificationsCount?: number;
+  onOpenNotifications?: () => void;
+  liveNotificationBanner?: any | null;
+  onDismissNotificationBanner?: () => void;
+  onClickNotificationBanner?: (n: any) => void;
 }
 
 export default function EmployeeMobileLayout({
@@ -28,6 +33,11 @@ export default function EmployeeMobileLayout({
   onOpenIntegrations,
   onRefresh,
   isRefreshing,
+  unreadNotificationsCount = 0,
+  onOpenNotifications,
+  liveNotificationBanner,
+  onDismissNotificationBanner,
+  onClickNotificationBanner,
 }: LayoutProps) {
   const [deviceFrame, setDeviceFrame] = useState(true);
   const persona: UserPersona = currentUser?.persona || 'field';
@@ -103,6 +113,23 @@ export default function EmployeeMobileLayout({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenNotifications && (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                className="relative p-1.5 bg-slate-100 hover:bg-slate-200 text-[#202B75] rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                title="App Notifications & Reminders"
+                aria-label="App Notifications"
+              >
+                <Bell size={15} />
+                {unreadNotificationsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-rose-600 text-white text-[9px] font-black rounded-full flex items-center justify-center ring-2 ring-white tabular-nums">
+                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             {onRefresh && (
               <button
                 type="button"
@@ -136,6 +163,32 @@ export default function EmployeeMobileLayout({
             </button>
           </div>
         </div>
+
+        {/* Live App Notification Popover Banner */}
+        {liveNotificationBanner && (
+          <div className="mx-3 mt-2 bg-[#1A2B79] text-white rounded-2xl p-3 shadow-lg border border-cyan-400/40 flex items-start justify-between gap-2 z-30 animate-in fade-in">
+            <button
+              type="button"
+              onClick={() => onClickNotificationBanner?.(liveNotificationBanner)}
+              className="flex items-start gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-xl bg-cyan-400/20 text-[#26BCEE] flex items-center justify-center shrink-0 mt-0.5">
+                <Bell size={14} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-black truncate">{liveNotificationBanner.title}</p>
+                <p className="text-[10px] text-cyan-100 line-clamp-2 mt-0.5">{liveNotificationBanner.message}</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={onDismissNotificationBanner}
+              className="text-white/70 hover:text-white text-[10px] font-bold px-1.5 py-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* Scrollable Main Body */}
         <div className="flex-1 overflow-y-auto pb-24">{children}</div>

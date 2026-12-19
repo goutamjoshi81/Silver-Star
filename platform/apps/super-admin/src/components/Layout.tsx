@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Clock, MapPin,
   Truck, CreditCard, FileText, BarChart2, Receipt, Shield,
   Bell, Settings, ChevronLeft, ChevronRight, LogOut, Menu,
-  Building2, Moon, Briefcase, UserPlus
+  Building2, Moon, Briefcase, UserPlus, CheckSquare
 } from 'lucide-react'
-import { NOTIFICATIONS } from '@mock/mockData'
+import { api } from '@mock/mockData'
 
 const navGroups = [
   {
@@ -23,6 +23,7 @@ const navGroups = [
       { icon: Clock, label: 'Attendance', path: '/attendance' },
       { icon: MapPin, label: 'Geofencing & Sites', path: '/geofencing' },
       { icon: Moon, label: 'Night Patrolling', path: '/night-patrolling' },
+      { icon: CheckSquare, label: 'Tasks & Reminders', path: '/tasks' },
     ],
   },
   {
@@ -57,8 +58,19 @@ interface LayoutProps {
 export default function Layout({ children, onLogout }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const location = useLocation()
-  const unreadCount = NOTIFICATIONS.filter(n => !n.read).length
+
+  useEffect(() => {
+    const fetchUnread = () => {
+      api.getNotifications({ unreadOnly: true, limit: 30 })
+        .then(res => setUnreadCount(Array.isArray(res) ? res.length : 0))
+        .catch(() => {})
+    }
+    fetchUnread()
+    const timer = setInterval(fetchUnread, 30000)
+    return () => clearInterval(timer)
+  }, [location.pathname])
 
   const currentPage = flatNavItems.find(n => n.path === location.pathname)?.label || 'Dashboard'
   const currentGroup = navGroups.find(g => g.items.some(i => i.path === location.pathname))?.title || 'Super Admin'

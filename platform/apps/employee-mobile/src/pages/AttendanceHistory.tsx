@@ -9,11 +9,11 @@ export default function AttendanceHistory() {
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null)
 
   useEffect(() => {
-    api.getAttendance({ approvedOnly: true }).then(data => {
+    api.getAttendance().then(data => {
       if (Array.isArray(data)) setHistory(data)
     }).catch(() => {})
 
-    api.getFieldMusterAudits({ approvedOnly: true }).then(data => {
+    api.getFieldMusterAudits().then(data => {
       if (Array.isArray(data)) setMusterAudits(data)
     }).catch(() => {})
   }, [])
@@ -104,34 +104,18 @@ export default function AttendanceHistory() {
                       {audit.isGeofenceVerified ? 'GPS Verified' : 'Field Logged'} ({audit.distanceMeters ?? 14}m)
                     </span>
 
-                    {(() => {
-                      const approvalStatus = audit.photoApprovalStatus || 'Pending'
-                      const approvedUrl = audit.musterPhotoUrl || audit.muster_photo_url
-                      if (approvalStatus === 'Approved' && approvedUrl) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPhoto(approvedUrl)}
-                            className="flex items-center gap-1 text-[#1A2B79] font-bold bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Camera size={12} />
-                            <span>View Approved Photo</span>
-                          </button>
-                        )
-                      }
-                      if (approvalStatus === 'Rejected') {
-                        return (
-                          <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-bold">
-                            ✕ Rejected by Ops Admin
-                          </span>
-                        )
-                      }
-                      return (
-                        <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold">
-                          ⏳ Pending Ops Admin Approval
-                        </span>
-                      )
-                    })()}
+                    {(audit.musterPhotoUrl || audit.muster_photo_url) ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPhoto(audit.musterPhotoUrl || audit.muster_photo_url)}
+                        className="flex items-center gap-1 text-[#1A2B79] font-bold bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Camera size={12} />
+                        <span>View Photo Proof</span>
+                      </button>
+                    ) : (
+                      <span className="text-slate-400 font-mono">No Photo</span>
+                    )}
                   </div>
                 </div>
               )
@@ -169,8 +153,7 @@ export default function AttendanceHistory() {
               history.map(rec => {
                 const site = SITES.find(s => s.id === rec.siteId)
                 const isPresent = rec.status === 'Present'
-                const approvalStatus = rec.photoApprovalStatus || 'Pending'
-                const approvedPhoto = approvalStatus === 'Approved' ? (rec.musterPhotoUrl || rec.selfieUrl) : null
+                const photoUrl = rec.musterPhotoUrl || rec.selfieUrl
 
                 return (
                   <div key={rec.id} className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm flex items-center justify-between gap-2">
@@ -185,21 +168,15 @@ export default function AttendanceHistory() {
                           <ShieldCheck size={11} />
                           <span>GPS Geo-Stamped</span>
                         </span>
-                        {approvedPhoto ? (
+                        {photoUrl && (
                           <button
                             type="button"
-                            onClick={() => setSelectedPhoto(approvedPhoto)}
+                            onClick={() => setSelectedPhoto(photoUrl)}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-[#1A2B79] font-bold text-[9px] cursor-pointer"
                           >
                             <Camera size={10} /> View Photo
                           </button>
-                        ) : rec.punchIn ? (
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            approvalStatus === 'Rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
-                          }`}>
-                            {approvalStatus === 'Rejected' ? '✕ Photo Rejected' : '⏳ Photo Pending Ops'}
-                          </span>
-                        ) : null}
+                        )}
                       </div>
                     </div>
 

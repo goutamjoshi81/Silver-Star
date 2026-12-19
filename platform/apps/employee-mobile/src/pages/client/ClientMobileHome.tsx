@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '@mock/mockData';
-import { Users, UserCheck, UserX, Building, Receipt, ChevronRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Users, UserCheck, UserX, Building, Receipt, ChevronRight, CheckCircle2, ShieldCheck, Bell } from 'lucide-react';
 
 interface ClientMobileHomeProps {
   currentUser?: any;
@@ -90,6 +90,30 @@ export default function ClientMobileHome({ currentUser, onNavigateTab }: ClientM
           <span>Active Contract · Live Operations Sync</span>
         </div>
       </div>
+
+      {/* Payment Reminder Banner (Regular Client Billing Alerts) */}
+      {!loading && pendingBills.length > 0 && (
+        <div
+          onClick={() => onNavigateTab('client-billing')}
+          className="bg-amber-50 border border-amber-300 rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3 cursor-pointer hover:border-amber-500 transition-all"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <Bell size={16} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-black text-amber-950">
+                Payment Reminder · {pendingBills.length} Pending {pendingBills.length === 1 ? 'Bill' : 'Bills'}
+              </p>
+              <p className="text-[11px] text-amber-800 font-semibold mt-0.5">
+                Outstanding balance: ₹{pendingAmount.toLocaleString('en-IN')}
+                {pendingBills[0]?.dueDate ? ` · Due ${pendingBills[0].dueDate}` : ''}
+              </p>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-amber-700 shrink-0" />
+        </div>
+      )}
 
       {/* 4-Stat Grid (Actual Live DB Numbers) */}
       <div className="grid grid-cols-2 gap-2.5">

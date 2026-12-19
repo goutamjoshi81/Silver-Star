@@ -1,6 +1,7 @@
 import express from 'express';
 import { query } from '../db/index.js';
 import { toDateStr } from '../utils/date.js';
+import { createAppNotification } from '../services/reminderScheduler.js';
 
 const router = express.Router();
 
@@ -282,6 +283,20 @@ router.post('/appoint', async (req, res) => {
       safeStatus,
       notes,
     ]);
+
+    try {
+      await createAppNotification({
+        title: `Client Inspection Task: ${siteName}`,
+        message: `Assigned to ${clientName} (${siteName}) · ${visitFrequency} · ${shift}. Daily staff roll-call & photo proof required.`,
+        type: 'info',
+        targetRole: 'Supervisor',
+        recipientType: 'employee',
+        recipientId: resolvedOfficerId,
+        category: 'task_reminder',
+        referenceId: rows[0].id,
+        actionTab: 'duties',
+      });
+    } catch (ntfErr) {}
 
     res.status(201).json({
       success: true,

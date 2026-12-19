@@ -14,6 +14,8 @@ const IncidentManagement = lazy(() => import('./pages/IncidentManagement'))
 const DailyWorkReports = lazy(() => import('./pages/DailyWorkReports'))
 const OpsDeployment = lazy(() => import('./pages/OpsDeployment'))
 const OpsBilling = lazy(() => import('./pages/OpsBilling'))
+const TaskReminders = lazy(() => import('./pages/TaskReminders'))
+const Notifications = lazy(() => import('./pages/Notifications'))
 const EmployeeVerificationPage = lazy(() => import('./pages/EmployeeVerificationPage'))
 
 const KNOWN_APP_ROUTES = [
@@ -28,6 +30,8 @@ const KNOWN_APP_ROUTES = [
   '/daily-reports',
   '/deployment',
   '/billing',
+  '/tasks',
+  '/notifications',
 ]
 
 function PageLoader() {
@@ -92,6 +96,8 @@ export default function App() {
           <Route path="/daily-reports" element={<DailyWorkReports />} />
           <Route path="/deployment" element={<OpsDeployment />} />
           <Route path="/billing" element={<OpsBilling />} />
+          <Route path="/tasks" element={<TaskReminders />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="/verify/:id" element={<EmployeeVerificationPage />} />
           <Route path="/emp/:id" element={<EmployeeVerificationPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
