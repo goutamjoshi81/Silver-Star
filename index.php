@@ -77,7 +77,9 @@ if (strpos($uri, '/api') === 0) {
     // Method & Body
     $method = $_SERVER['REQUEST_METHOD'];
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
-    if ($method === 'POST' || $method === 'PUT' || $method === 'PATCH') {
+    if ($method === 'HEAD') {
+        curl_setopt($ch, CURLOPT_NOBODY, true);
+    } elseif ($method === 'POST' || $method === 'PUT' || $method === 'PATCH') {
         $body = file_get_contents('php://input');
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     }
@@ -126,6 +128,9 @@ if (strpos($uri, '/api') === 0) {
             'error' => 'Backend API unavailable on port 5000',
             'details' => $curlErr
         ]);
+    } elseif (!$statusSent) {
+        http_response_code($statusCode ?: 200);
+        header('Content-Type: ' . $contentType);
     }
     exit;
 }
