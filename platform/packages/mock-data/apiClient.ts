@@ -237,10 +237,21 @@ export const api = {
       '/deployments/assign-officer',
       { method: 'POST', body: JSON.stringify(data) }
     ),
-  getDeploymentPhotoEvidence: (params?: { clientId?: string; siteId?: string; date?: string; officerId?: string; search?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
+  getDeploymentPhotoEvidence: (params?: { clientId?: string; siteId?: string; date?: string; officerId?: string; search?: string; photoStatus?: string; approvedOnly?: boolean }) => {
+    const cleanParams: Record<string, string> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) cleanParams[k] = String(v);
+      });
+    }
+    const q = new URLSearchParams(cleanParams).toString();
     return request<any[]>(`/deployments/photo-evidence${q ? `?${q}` : ''}`);
   },
+  approveDeploymentPhotoEvidence: (id: string, data: { status: 'Approved' | 'Rejected' | 'Pending'; approvedBy?: string; rejectionReason?: string }) =>
+    request<{ success: boolean; id: string; photoApprovalStatus: string; photoApprovedBy?: string; photoApprovedAt?: string; photoRejectionReason?: string }>(
+      `/deployments/photo-evidence/${encodeURIComponent(id)}/approval`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
   uploadDeploymentPhotoEvidence: (data: {
     siteId: string;
     clientId?: string;
@@ -260,10 +271,21 @@ export const api = {
     }),
 
   // Attendance & GPS
-  getAttendance: (params?: { date?: string; startDate?: string; endDate?: string; employeeId?: string; siteId?: string; clientId?: string; search?: string; sortBy?: string; order?: string; includeDeployed?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
+  getAttendance: (params?: { date?: string; startDate?: string; endDate?: string; employeeId?: string; siteId?: string; clientId?: string; search?: string; sortBy?: string; order?: string; includeDeployed?: string; approvedOnly?: boolean }) => {
+    const cleanParams: Record<string, string> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) cleanParams[k] = String(v);
+      });
+    }
+    const q = new URLSearchParams(cleanParams).toString();
     return request<any[]>(`/attendance${q ? `?${q}` : ''}`);
   },
+  approveAttendancePhoto: (id: string, data: { status: 'Approved' | 'Rejected' | 'Pending'; approvedBy?: string; rejectionReason?: string }) =>
+    request<{ success: boolean; id: string; photoApprovalStatus: string; photoApprovedBy?: string; photoApprovedAt?: string }>(
+      `/attendance/${encodeURIComponent(id)}/photo-approval`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
   getTodayAttendance: (employeeId: string) =>
     request<{ hasPunchedIn: boolean; hasPunchedOut: boolean; punchIn: string | null; punchOut: string | null; date: string; status?: string; gpsVerified?: boolean; siteName?: string; record?: any }>(
       `/attendance/today/${encodeURIComponent(employeeId)}`
@@ -319,16 +341,38 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  getFieldMusterAudits: (params?: { siteId?: string; date?: string; officerId?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
+  getFieldMusterAudits: (params?: { siteId?: string; date?: string; officerId?: string; photoStatus?: string; approvedOnly?: boolean }) => {
+    const cleanParams: Record<string, string> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) cleanParams[k] = String(v);
+      });
+    }
+    const q = new URLSearchParams(cleanParams).toString();
     return request<any[]>(`/attendance/field-muster${q ? `?${q}` : ''}`);
   },
+  approveFieldMusterPhoto: (id: string, data: { status: 'Approved' | 'Rejected' | 'Pending'; approvedBy?: string; rejectionReason?: string }) =>
+    request<{ success: boolean; id: string; photoApprovalStatus: string }>(
+      `/attendance/field-muster/${encodeURIComponent(id)}/photo-approval`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
 
   // Night Patrolling & Checkpoint Inspection with Photo
-  getPatrolLogs: (params?: { siteId?: string; officerId?: string; date?: string; status?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
+  getPatrolLogs: (params?: { siteId?: string; officerId?: string; date?: string; status?: string; photoStatus?: string; approvedOnly?: boolean }) => {
+    const cleanParams: Record<string, string> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) cleanParams[k] = String(v);
+      });
+    }
+    const q = new URLSearchParams(cleanParams).toString();
     return request<any[]>(`/patrols${q ? `?${q}` : ''}`);
   },
+  approvePatrolPhoto: (id: string, data: { status: 'Approved' | 'Rejected' | 'Pending'; approvedBy?: string; rejectionReason?: string }) =>
+    request<{ success: boolean; id: string; photoApprovalStatus: string }>(
+      `/patrols/${encodeURIComponent(id)}/photo-approval`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
   submitPatrolLog: (data: {
     officerId: string;
     siteId?: string;

@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { api } from '@mock/mockData';
-import { ShieldCheck, Calendar, Clock, MapPin, Search, AlertCircle, RefreshCw } from 'lucide-react';
+import { ShieldCheck, Calendar, Clock, MapPin, Search, AlertCircle, RefreshCw, Camera, Check, X } from 'lucide-react';
 
 export default function OpsMobileAttendance() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [photoModal, setPhotoModal] = useState<{ url: string; rec: any } | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadAttendance();
@@ -20,6 +22,20 @@ export default function OpsMobileAttendance() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
+  };
+
+  const handlePhotoApproval = async (recId: string, status: 'Approved' | 'Rejected') => {
+    if (approvingId || String(recId).startsWith('ABS_')) return;
+    setApprovingId(recId);
+    try {
+      const res = await api.approveAttendancePhoto(recId, { status, approvedBy: 'Ops Admin' });
+      setRecords(prev => prev.map(r => r.id === recId ? { ...r, photoApprovalStatus: res.photoApprovalStatus || status } : r));
+      setPhotoModal(prev => prev && prev.rec?.id === recId ? { ...prev, rec: { ...prev.rec, photoApprovalStatus: res.photoApprovalStatus || status } } : prev);
+    } catch (err: any) {
+      alert(err.message || 'Failed to update approval status');
+    } finally {
+      setApprovingId(null);
+    }
   };
 
   const filtered = records.filter(
@@ -126,11 +142,67 @@ export default function OpsMobileAttendance() {
                 <p className="text-[9px] text-slate-400 font-mono">
                   {rec.punchInLatitude ? `${rec.punchInLatitude.toFixed(3)}, ${rec.punchInLongitude.toFixed(3)}` : 'Logged'}
                 </p>
+                {(rec.musterPhotoUrl || rec.selfieUrl) && (
+                  <div className="flex items-center justify-end gap-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPhotoModal({ url: rec.musterPhotoUrl || rec.selfieUrl, rec })}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[9px] cursor-pointer"
+                    >
+                      <Camera size={10} /> {rec.photoApprovalStatus || 'Pending'}
+                    </button>
+                    {(rec.photoApprovalStatus || 'Pending') !== 'Approved' && !String(rec.id).startsWith('ABS_') && (
+                      <button
+                        type="button"
+                        disabled={approvingId === rec.id}
+                        onClick={() => handlePhotoApproval(rec.id, 'Approved')}
+                        className="p-1 bg-emerald-600 text-white rounded-md cursor-pointer"
+                        title="Approve"
+                      >
+                        <Check size={10} />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))
         )}
       </div>
+
+      {photoModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white max-w-sm w-full rounded-3xl overflow-hidden shadow-2xl">
+            <div className="p-3 bg-slate-900 text-white flex items-center justify-between">
+              <span className="font-bold text-xs truncate">{photoModal.rec?.employeeName} · Photo Proof</span>
+              <button type="button" onClick={() => setPhotoModal(null)} className="text-gray-400 hover:text-white p-1">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="bg-black flex items-center justify-center max-h-72 overflow-hidden">
+              <img src={photoModal.url} alt="Attendance proof" className="w-full h-full object-contain" />
+            </div>
+            <div className="p-3 flex items-center gap-2">
+              <button
+                type="button"
+                disabled={approvingId === photoModal.rec?.id || photoModal.rec?.photoApprovalStatus === 'Approved'}
+                onClick={() => handlePhotoApproval(photoModal.rec.id, 'Approved')}
+                className="flex-1 py-2 bg-emerald-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Check size={13} /> {photoModal.rec?.photoApprovalStatus === 'Approved' ? 'Approved' : 'Approve Photo'}
+              </button>
+              <button
+                type="button"
+                disabled={approvingId === photoModal.rec?.id || photoModal.rec?.photoApprovalStatus === 'Rejected'}
+                onClick={() => handlePhotoApproval(photoModal.rec.id, 'Rejected')}
+                className="py-2 px-3 bg-rose-50 disabled:opacity-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

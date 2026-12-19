@@ -19,6 +19,10 @@ import {
   Filter,
   UserX,
   Sparkles,
+  Camera,
+  Eye,
+  Check,
+  X,
 } from 'lucide-react'
 import { ClientSearchSelect } from '../components/SearchableSelect'
 
@@ -44,6 +48,9 @@ export default function Attendance() {
   const [clients, setClients] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [photoPreview, setPhotoPreview] = useState<{ url: string; record: any } | null>(null)
+  const [approvingPhotoId, setApprovingPhotoId] = useState<string | null>(null)
+  const [approvalToast, setApprovalToast] = useState<string | null>(null)
 
   // Load clients list once
   useEffect(() => {
@@ -84,6 +91,32 @@ export default function Attendance() {
   useEffect(() => {
     fetchAttendance()
   }, [fetchAttendance])
+
+  const handleAttendancePhotoApproval = async (recordId: string, status: 'Approved' | 'Rejected') => {
+    if (approvingPhotoId || !recordId || String(recordId).startsWith('ABS_')) return
+    setApprovingPhotoId(recordId)
+    try {
+      const res = await api.approveAttendancePhoto(recordId, { status, approvedBy: 'Ops Admin' })
+      setRecords(prev =>
+        prev.map(r =>
+          r.id === recordId
+            ? { ...r, photoApprovalStatus: res.photoApprovalStatus || status, photoApprovedBy: 'Ops Admin' }
+            : r
+        )
+      )
+      setPhotoPreview(prev =>
+        prev && prev.record?.id === recordId
+          ? { ...prev, record: { ...prev.record, photoApprovalStatus: res.photoApprovalStatus || status, photoApprovedBy: 'Ops Admin' } }
+          : prev
+      )
+      setApprovalToast(status === 'Approved' ? '✓ Attendance photo approved for mobile app.' : 'Attendance photo rejected and hidden from mobile app.')
+    } catch (err: any) {
+      setApprovalToast(`Error updating approval: ${err.message}`)
+    } finally {
+      setApprovingPhotoId(null)
+      setTimeout(() => setApprovalToast(null), 4000)
+    }
+  }
 
   // Filter records client-side for immediate responsive interactions
   const filteredRecords = useMemo(() => {
@@ -603,6 +636,7 @@ export default function Attendance() {
                       <th className="py-2.5 px-3">Muster / In</th>
                       <th className="py-2.5 px-3">Taken By / Source</th>
                       <th className="py-2.5 px-3">GPS / Geofence</th>
+                      <th className="py-2.5 px-3">Photo Proof &amp; Approval</th>
                       <th className="py-2.5 px-4 text-center">Status</th>
                     </tr>
                   </thead>
@@ -690,6 +724,52 @@ export default function Attendance() {
                               </span>
                             )}
                           </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {(rec.musterPhotoUrl || rec.selfieUrl) ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setPhotoPreview({ url: rec.musterPhotoUrl || rec.selfieUrl, record: rec })}
+                                  className="px-2 py-0.5 text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Eye size={10} /> Photo
+                                </button>
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                  (rec.photoApprovalStatus || 'Pending') === 'Approved'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : (rec.photoApprovalStatus || 'Pending') === 'Rejected'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                }`}>
+                                  {rec.photoApprovalStatus || 'Pending'}
+                                </span>
+                                {(rec.photoApprovalStatus || 'Pending') !== 'Approved' && !String(rec.id).startsWith('ABS_') && (
+                                  <button
+                                    type="button"
+                                    disabled={approvingPhotoId === rec.id}
+                                    onClick={() => handleAttendancePhotoApproval(rec.id, 'Approved')}
+                                    className="p-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer"
+                                    title="Approve Photo"
+                                  >
+                                    <Check size={10} />
+                                  </button>
+                                )}
+                                {(rec.photoApprovalStatus || 'Pending') !== 'Rejected' && !String(rec.id).startsWith('ABS_') && (
+                                  <button
+                                    type="button"
+                                    disabled={approvingPhotoId === rec.id}
+                                    onClick={() => handleAttendancePhotoApproval(rec.id, 'Rejected')}
+                                    className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded cursor-pointer"
+                                    title="Reject Photo"
+                                  >
+                                    <X size={10} />
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-gray-300">—</span>
+                            )}
+                          </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
                             <span
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -728,6 +808,7 @@ export default function Attendance() {
                   <th className="py-3 px-3">Check Out</th>
                   <th className="py-3 px-3">Source</th>
                   <th className="py-3 px-3">GPS / Geofence</th>
+                  <th className="py-3 px-3">Photo Proof &amp; Approval</th>
                   <th className="py-3 px-4 text-center">Status</th>
                 </tr>
               </thead>
@@ -807,6 +888,52 @@ export default function Attendance() {
                           </span>
                         )}
                       </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {(rec.selfieUrl || rec.musterPhotoUrl) ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPhotoPreview({ url: rec.selfieUrl || rec.musterPhotoUrl, record: rec })}
+                              className="px-2 py-0.5 text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Eye size={10} /> Photo
+                            </button>
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              (rec.photoApprovalStatus || 'Pending') === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : (rec.photoApprovalStatus || 'Pending') === 'Rejected'
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}>
+                              {rec.photoApprovalStatus || 'Pending'}
+                            </span>
+                            {(rec.photoApprovalStatus || 'Pending') !== 'Approved' && !String(rec.id).startsWith('ABS_') && (
+                              <button
+                                type="button"
+                                disabled={approvingPhotoId === rec.id}
+                                onClick={() => handleAttendancePhotoApproval(rec.id, 'Approved')}
+                                className="p-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer"
+                                title="Approve Photo"
+                              >
+                                <Check size={10} />
+                              </button>
+                            )}
+                            {(rec.photoApprovalStatus || 'Pending') !== 'Rejected' && !String(rec.id).startsWith('ABS_') && (
+                              <button
+                                type="button"
+                                disabled={approvingPhotoId === rec.id}
+                                onClick={() => handleAttendancePhotoApproval(rec.id, 'Rejected')}
+                                className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded cursor-pointer"
+                                title="Reject Photo"
+                              >
+                                <X size={10} />
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-gray-300">—</span>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -856,6 +983,72 @@ export default function Attendance() {
           </span>
         </div>
       </div>
+
+      {approvalToast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2">
+          <span>{approvalToast}</span>
+          <button type="button" onClick={() => setApprovalToast(null)} className="text-slate-400 hover:text-white">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Attendance Photo Lightbox & Ops Approval Modal */}
+      {photoPreview && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-gray-200">
+            <div className="px-4 py-3 bg-[#202B75] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Camera size={16} />
+                <div>
+                  <p className="text-xs font-bold">{photoPreview.record?.employeeName || 'Field Photo Proof'}</p>
+                  <p className="text-[10px] text-blue-200">{photoPreview.record?.siteName} • {photoPreview.record?.date}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setPhotoPreview(null)} className="text-white/70 hover:text-white p-1">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="bg-black flex items-center justify-center max-h-80 overflow-hidden">
+              <img src={photoPreview.url} alt="Attendance proof" className="max-h-80 w-auto object-contain" />
+            </div>
+            <div className="p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-500">Ops Admin Status:</span>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                  (photoPreview.record?.photoApprovalStatus || 'Pending') === 'Approved'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : (photoPreview.record?.photoApprovalStatus || 'Pending') === 'Rejected'
+                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                }`}>
+                  {photoPreview.record?.photoApprovalStatus || 'Pending'}
+                </span>
+              </div>
+              {!String(photoPreview.record?.id || '').startsWith('ABS_') && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={approvingPhotoId === photoPreview.record?.id || (photoPreview.record?.photoApprovalStatus || 'Pending') === 'Approved'}
+                    onClick={() => handleAttendancePhotoApproval(photoPreview.record.id, 'Approved')}
+                    className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Check size={13} /> Approve for App
+                  </button>
+                  <button
+                    type="button"
+                    disabled={approvingPhotoId === photoPreview.record?.id || (photoPreview.record?.photoApprovalStatus || 'Pending') === 'Rejected'}
+                    onClick={() => handleAttendancePhotoApproval(photoPreview.record.id, 'Rejected')}
+                    className="py-2 px-3 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <X size={13} /> Reject
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

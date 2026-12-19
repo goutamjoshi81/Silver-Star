@@ -23,11 +23,14 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 // GET attendance with date, client, search, and sorting filters
 router.get('/', async (req, res) => {
   try {
-    const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed } = req.query;
+    const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed, approvedOnly } = req.query;
+    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
     let sql = `
       SELECT a.id, a.employee_id, a.site_id, a.client_id, a.date, a.punch_in, a.punch_out,
              a.status, a.gps_verified, a.punch_in_latitude, a.punch_in_longitude, a.punch_type,
              a.accuracy, a.geofence_status, a.marked_by_officer_id, a.audit_id, a.created_at,
+             COALESCE(a.photo_approval_status, 'Pending') AS photo_approval_status,
+             a.photo_approved_by, a.photo_approved_at, a.photo_rejection_reason,
              CASE WHEN length(a.selfie_url) > 10000 THEN ('/api/attendance/' || a.id || '/photo?type=selfie') ELSE a.selfie_url END AS selfie_url,
              CASE WHEN length(a.muster_photo_url) > 10000 THEN ('/api/attendance/' || a.id || '/photo?type=muster') ELSE a.muster_photo_url END AS muster_photo_url,
              e.name as employee_name, e.employee_code, e.photo as employee_photo,
@@ -116,13 +119,15 @@ router.get('/', async (req, res) => {
     }
 
     const { rows } = await query(sql, params);
-    
+
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
 
     // Map rows to clean client objects
     let attendanceList = rows.map(r => {
       const isExcelUpload = (r.punch_type === 'Excel Upload' || r.deployed_by === 'Ops Excel Import');
       const resolvePhotoPath = (v) => (typeof v === 'string' && v.startsWith('/api/') ? `${origin}${v}` : v);
+      const photoApprovalStatus = r.photo_approval_status || 'Pending';
+      const hideUnapproved = onlyApproved && photoApprovalStatus !== 'Approved';
       return {
         id: r.id,
         employeeId: r.employee_id,
@@ -145,11 +150,15 @@ router.get('/', async (req, res) => {
         geofenceStatus: r.geofence_status || (isExcelUpload ? 'VERIFIED' : 'INSIDE'),
         punchInLatitude: r.punch_in_latitude,
         punchInLongitude: r.punch_in_longitude,
-        selfieUrl: resolvePhotoPath(r.selfie_url),
+        selfieUrl: hideUnapproved ? null : resolvePhotoPath(r.selfie_url),
         markedByOfficerId: r.marked_by_officer_id || null,
         markedByOfficerName: r.marked_by_officer_name || null,
         markedByOfficerCode: r.marked_by_officer_code || null,
-        musterPhotoUrl: resolvePhotoPath(r.muster_photo_url) || null,
+        musterPhotoUrl: hideUnapproved ? null : (resolvePhotoPath(r.muster_photo_url) || null),
+        photoApprovalStatus,
+        photoApprovedBy: r.photo_approved_by || null,
+        photoApprovedAt: r.photo_approved_at || null,
+        photoRejectionReason: r.photo_rejection_reason || null,
       };
     });
 
@@ -427,8 +436,8 @@ router.post('/punch', async (req, res) => {
       // First Punch In of the day
       const id = `ATT${Date.now().toString().slice(-6)}`;
       const { rows } = await query(
-        `INSERT INTO attendance (id, employee_id, site_id, date, punch_in, status, gps_verified, punch_type, accuracy, geofence_status, punch_in_latitude, punch_in_longitude, selfie_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        `INSERT INTO attendance (id, employee_id, site_id, date, punch_in, status, gps_verified, punch_type, accuracy, geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, photo_approval_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'Pending')
          RETURNING *`,
         [
           id,
@@ -473,10 +482,15 @@ router.post('/punch', async (req, res) => {
             punch_type = 'IN',
             geofence_status = $4,
             punch_in_latitude = $5,
-            punch_in_longitude = $6
+            punch_in_longitude = $6,
+            selfie_url = COALESCE($9, selfie_url),
+            photo_approval_status = CASE WHEN $9 IS NOT NULL THEN 'Pending' ELSE photo_approval_status END,
+            photo_approved_by = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_approved_by END,
+            photo_approved_at = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_approved_at END,
+            photo_rejection_reason = CASE WHEN $9 IS NOT NULL THEN NULL ELSE photo_rejection_reason END
            WHERE employee_id = $7 AND date = $8
            RETURNING *`,
-          [nowTime, targetSiteId || null, gpsVerified, geofenceStatus, latitude || null, longitude || null, targetEmpId, today]
+          [nowTime, targetSiteId || null, gpsVerified, geofenceStatus, latitude || null, longitude || null, targetEmpId, today, selfieUrl || null]
         );
         result = rows[0];
       }
@@ -559,8 +573,8 @@ router.post('/field-muster', async (req, res) => {
     const { rows: auditRows } = await query(
       `INSERT INTO site_muster_audits (
         id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
-        muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records, photo_approval_status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Pending')
       RETURNING *`,
       [
         auditId,
@@ -591,8 +605,8 @@ router.post('/field-muster', async (req, res) => {
         `INSERT INTO attendance (
           id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
           geofence_status, punch_in_latitude, punch_in_longitude, selfie_url,
-          marked_by_officer_id, audit_id, muster_photo_url
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Field Officer Muster', $9, $10, $11, $12, $13, $14, $15)
+          marked_by_officer_id, audit_id, muster_photo_url, photo_approval_status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Field Officer Muster', $9, $10, $11, $12, $13, $14, $15, 'Pending')
         ON CONFLICT (employee_id, date) DO UPDATE SET
           site_id = EXCLUDED.site_id,
           client_id = COALESCE(EXCLUDED.client_id, attendance.client_id),
@@ -602,7 +616,11 @@ router.post('/field-muster', async (req, res) => {
           punch_type = 'Field Officer Muster',
           marked_by_officer_id = EXCLUDED.marked_by_officer_id,
           audit_id = EXCLUDED.audit_id,
-          muster_photo_url = EXCLUDED.muster_photo_url`,
+          muster_photo_url = EXCLUDED.muster_photo_url,
+          photo_approval_status = 'Pending',
+          photo_approved_by = NULL,
+          photo_approved_at = NULL,
+          photo_rejection_reason = NULL`,
         [
           attId,
           member.employeeId,
@@ -628,12 +646,19 @@ router.post('/field-muster', async (req, res) => {
     await query(
       `INSERT INTO attendance (
         id, employee_id, site_id, client_id, date, punch_in, status, gps_verified, punch_type,
-        geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, audit_id, muster_photo_url
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'Present', $7, 'Field Officer Check-In', $8, $9, $10, $11, $12, $13)
+        geofence_status, punch_in_latitude, punch_in_longitude, selfie_url, audit_id, muster_photo_url, photo_approval_status
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'Present', $7, 'Field Officer Check-In', $8, $9, $10, $11, $12, $13, 'Pending')
       ON CONFLICT (employee_id, date) DO UPDATE SET
         status = 'Present',
         punch_in = COALESCE(attendance.punch_in, EXCLUDED.punch_in),
-        gps_verified = attendance.gps_verified OR EXCLUDED.gps_verified`,
+        gps_verified = attendance.gps_verified OR EXCLUDED.gps_verified,
+        selfie_url = COALESCE(EXCLUDED.selfie_url, attendance.selfie_url),
+        audit_id = EXCLUDED.audit_id,
+        muster_photo_url = EXCLUDED.muster_photo_url,
+        photo_approval_status = 'Pending',
+        photo_approved_by = NULL,
+        photo_approved_at = NULL,
+        photo_rejection_reason = NULL`,
       [
         offAttId,
         resolvedOfficerId,
@@ -673,13 +698,16 @@ router.post('/field-muster', async (req, res) => {
 // GET all Field Officer Site Muster Audits
 router.get('/field-muster', async (req, res) => {
   try {
-    const { siteId, date, officerId } = req.query;
+    const { siteId, date, officerId, photoStatus, approvedOnly } = req.query;
+    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT sma.id, sma.officer_id, sma.site_id, sma.client_id, sma.date, sma.shift,
              sma.total_sanctioned, sma.total_present, sma.total_absent,
              CASE WHEN length(sma.muster_photo_url) > 10000 THEN ('/api/attendance/field-muster/' || sma.id || '/photo') ELSE sma.muster_photo_url END AS muster_photo_url,
              sma.latitude, sma.longitude, sma.is_geofence_verified, sma.distance_meters, sma.notes, sma.staff_records, sma.created_at,
+             COALESCE(sma.photo_approval_status, 'Pending') AS photo_approval_status,
+             sma.photo_approved_by, sma.photo_approved_at, sma.photo_rejection_reason,
              s.name as site_name, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
       FROM site_muster_audits sma
       JOIN sites s ON sma.site_id = s.id
@@ -700,33 +728,90 @@ router.get('/field-muster', async (req, res) => {
       params.push(officerId);
       sql += ` AND sma.officer_id = $${params.length}`;
     }
+    if (photoStatus && photoStatus !== 'All') {
+      params.push(photoStatus);
+      sql += ` AND COALESCE(sma.photo_approval_status, 'Pending') = $${params.length}`;
+    }
     sql += ' ORDER BY sma.created_at DESC LIMIT 100';
 
     const { rows } = await query(sql, params);
-    res.json(rows.map(r => ({
-      id: r.id,
-      officerId: r.officer_id,
-      officerName: r.officer_name,
-      officerCode: r.officer_code,
-      siteId: r.site_id,
-      siteName: r.site_name,
-      clientName: r.client_name,
-      date: toDateStr(r.date),
-      shift: r.shift,
-      totalSanctioned: r.total_sanctioned,
-      totalPresent: r.total_present,
-      totalAbsent: r.total_absent,
-      musterPhotoUrl: typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
+    res.json(rows.map(r => {
+      const approvalStatus = r.photo_approval_status || 'Pending';
+      const resolvedUrl = typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
         ? `${origin}${r.muster_photo_url}`
-        : r.muster_photo_url,
-      latitude: r.latitude,
-      longitude: r.longitude,
-      isGeofenceVerified: r.is_geofence_verified,
-      distanceMeters: r.distance_meters,
-      notes: r.notes,
-      staffRecords: r.staff_records,
-      createdAt: r.created_at,
-    })));
+        : r.muster_photo_url;
+      return {
+        id: r.id,
+        officerId: r.officer_id,
+        officerName: r.officer_name,
+        officerCode: r.officer_code,
+        siteId: r.site_id,
+        siteName: r.site_name,
+        clientName: r.client_name,
+        date: toDateStr(r.date),
+        shift: r.shift,
+        totalSanctioned: r.total_sanctioned,
+        totalPresent: r.total_present,
+        totalAbsent: r.total_absent,
+        musterPhotoUrl: (onlyApproved && approvalStatus !== 'Approved') ? null : resolvedUrl,
+        photoApprovalStatus: approvalStatus,
+        photoApprovedBy: r.photo_approved_by || null,
+        photoApprovedAt: r.photo_approved_at || null,
+        photoRejectionReason: r.photo_rejection_reason || null,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        isGeofenceVerified: r.is_geofence_verified,
+        distanceMeters: r.distance_meters,
+        notes: r.notes,
+        staffRecords: r.staff_records,
+        createdAt: r.created_at,
+      };
+    }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /field-muster/:id/photo-approval: Ops Admin approve/reject Field Officer muster photo
+router.patch('/field-muster/:id/photo-approval', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy, rejectionReason } = req.body || {};
+    const validStatuses = ['Approved', 'Rejected', 'Pending'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
+    }
+    const approver = approvedBy || 'Ops Admin';
+    const { rows } = await query(
+      `UPDATE site_muster_audits
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE id = $4
+       RETURNING id, officer_id, site_id, client_id, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
+      [status, approver, rejectionReason || null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Muster audit not found' });
+    }
+    await query(
+      `UPDATE attendance
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE audit_id = $4`,
+      [status, approver, rejectionReason || null, id]
+    );
+    res.json({
+      success: true,
+      id,
+      photoApprovalStatus: rows[0].photo_approval_status,
+      photoApprovedBy: rows[0].photo_approved_by,
+      photoApprovedAt: rows[0].photo_approved_at,
+      photoRejectionReason: rows[0].photo_rejection_reason,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -735,9 +820,13 @@ router.get('/field-muster', async (req, res) => {
 // GET individual site muster audit photo cleanly on demand
 router.get('/field-muster/:id/photo', async (req, res) => {
   try {
-    const { rows } = await query('SELECT muster_photo_url FROM site_muster_audits WHERE id = $1 LIMIT 1', [req.params.id]);
+    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const { rows } = await query("SELECT muster_photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM site_muster_audits WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].muster_photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
+    }
+    if (onlyApproved && rows[0].photo_approval_status !== 'Approved') {
+      return res.status(403).json({ error: 'Photo awaiting Ops Admin approval' });
     }
     const raw = rows[0].muster_photo_url;
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
@@ -813,9 +902,16 @@ router.get('/officer-duties/:officerId', async (req, res) => {
       `, [s.id]);
       const staffList = staffRes.rows;
 
-      // Check if audit done today
+      // Check if audit done today (hide unapproved photo URL in mobile app until Ops Admin approves)
       const todayAudit = await query(
-        'SELECT * FROM site_muster_audits WHERE site_id = $1 AND date = CURRENT_DATE ORDER BY created_at DESC LIMIT 1',
+        `SELECT id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
+                latitude, longitude, is_geofence_verified, distance_meters, notes, created_at,
+                COALESCE(photo_approval_status, 'Pending') AS photo_approval_status,
+                photo_approved_by, photo_approved_at,
+                CASE WHEN COALESCE(photo_approval_status, 'Pending') = 'Approved'
+                     THEN ('/api/attendance/field-muster/' || id || '/photo')
+                     ELSE NULL END AS muster_photo_url
+         FROM site_muster_audits WHERE site_id = $1 AND date = CURRENT_DATE ORDER BY created_at DESC LIMIT 1`,
         [s.id]
       );
 
@@ -852,9 +948,16 @@ router.get('/officer-duties/:officerId', async (req, res) => {
 
     const assignedPatrols = [];
     for (const r of patrolsRes.rows) {
-      // Check if patrol was submitted for this assignment today
+      // Check if patrol was submitted for this assignment today (hide unapproved photo URL in mobile app)
       const checkLog = await query(
-        `SELECT * FROM patrol_logs 
+        `SELECT id, officer_id, site_id, checkpoint_name, patrol_shift, status, latitude, longitude,
+                is_geofence_verified, distance_meters, notes, created_at,
+                COALESCE(photo_approval_status, 'Pending') AS photo_approval_status,
+                photo_approved_by, photo_approved_at,
+                CASE WHEN COALESCE(photo_approval_status, 'Pending') = 'Approved'
+                     THEN ('/api/patrols/' || id || '/photo')
+                     ELSE NULL END AS photo_url
+         FROM patrol_logs 
          WHERE (officer_id = $1 OR officer_id = $2) 
            AND (checkpoint_name ILIKE $3 OR site_id = $4)
            AND DATE(created_at) = CURRENT_DATE 
@@ -898,14 +1001,54 @@ router.get('/officer-duties/:officerId', async (req, res) => {
   }
 });
 
+// PATCH /:id/photo-approval: Ops Admin approve/reject attendance selfie or muster photo
+router.patch('/:id/photo-approval', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy, rejectionReason } = req.body || {};
+    const validStatuses = ['Approved', 'Rejected', 'Pending'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
+    }
+    const approver = approvedBy || 'Ops Admin';
+    const { rows } = await query(
+      `UPDATE attendance
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE id = $4
+       RETURNING id, employee_id, site_id, audit_id, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
+      [status, approver, rejectionReason || null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    res.json({
+      success: true,
+      id,
+      photoApprovalStatus: rows[0].photo_approval_status,
+      photoApprovedBy: rows[0].photo_approved_by,
+      photoApprovedAt: rows[0].photo_approved_at,
+      photoRejectionReason: rows[0].photo_rejection_reason,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET individual attendance selfie/muster photo (keeps list responses small and fast)
 router.get('/:id/photo', async (req, res) => {
   try {
     const { id } = req.params;
+    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
     const type = req.query.type === 'muster' ? 'muster_photo_url' : 'selfie_url';
-    const { rows } = await query(`SELECT ${type} AS photo_data FROM attendance WHERE id = $1 LIMIT 1`, [id]);
+    const { rows } = await query(`SELECT ${type} AS photo_data, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM attendance WHERE id = $1 LIMIT 1`, [id]);
     if (rows.length === 0 || !rows[0].photo_data) {
       return res.status(404).json({ error: 'Photo not found' });
+    }
+    if (onlyApproved && rows[0].photo_approval_status !== 'Approved') {
+      return res.status(403).json({ error: 'Photo awaiting Ops Admin approval' });
     }
     const raw = rows[0].photo_data;
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);

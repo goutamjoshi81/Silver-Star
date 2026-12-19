@@ -22,11 +22,14 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 // GET all patrol logs with optional filters
 router.get('/', async (req, res) => {
   try {
-    const { siteId, officerId, date, status } = req.query;
+    const { siteId, officerId, date, status, photoStatus, approvedOnly } = req.query;
+    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT p.id, p.officer_id, p.site_id, p.checkpoint_name, p.patrol_shift, p.status,
              p.latitude, p.longitude, p.is_geofence_verified, p.distance_meters, p.notes, p.created_at,
+             COALESCE(p.photo_approval_status, 'Pending') AS photo_approval_status,
+             p.photo_approved_by, p.photo_approved_at, p.photo_rejection_reason,
              CASE WHEN length(p.photo_url) > 10000 THEN ('/api/patrols/' || p.id || '/photo') ELSE p.photo_url END AS photo_url,
              s.name as site_name, s.geofence_radius, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
       FROM patrol_logs p
@@ -53,29 +56,41 @@ router.get('/', async (req, res) => {
       params.push(status);
       sql += ` AND p.status ILIKE $${params.length}`;
     }
+    if (photoStatus && photoStatus !== 'All') {
+      params.push(photoStatus);
+      sql += ` AND COALESCE(p.photo_approval_status, 'Pending') = $${params.length}`;
+    }
 
     sql += ' ORDER BY p.created_at DESC LIMIT 150';
 
     const { rows } = await query(sql, params);
-    res.json(rows.map(r => ({
-      id: r.id,
-      officerId: r.officer_id,
-      officerName: r.officer_name,
-      officerCode: r.officer_code,
-      siteId: r.site_id,
-      siteName: r.site_name,
-      clientName: r.client_name,
-      checkpointName: r.checkpoint_name,
-      patrolShift: r.patrol_shift,
-      status: r.status,
-      latitude: r.latitude,
-      longitude: r.longitude,
-      isGeofenceVerified: r.is_geofence_verified,
-      distanceMeters: r.distance_meters,
-      photoUrl: typeof r.photo_url === 'string' && r.photo_url.startsWith('/api/') ? `${origin}${r.photo_url}` : r.photo_url,
-      notes: r.notes,
-      createdAt: r.created_at,
-    })));
+    res.json(rows.map(r => {
+      const approvalStatus = r.photo_approval_status || 'Pending';
+      const resolvedUrl = typeof r.photo_url === 'string' && r.photo_url.startsWith('/api/') ? `${origin}${r.photo_url}` : r.photo_url;
+      return {
+        id: r.id,
+        officerId: r.officer_id,
+        officerName: r.officer_name,
+        officerCode: r.officer_code,
+        siteId: r.site_id,
+        siteName: r.site_name,
+        clientName: r.client_name,
+        checkpointName: r.checkpoint_name,
+        patrolShift: r.patrol_shift,
+        status: r.status,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        isGeofenceVerified: r.is_geofence_verified,
+        distanceMeters: r.distance_meters,
+        photoUrl: (onlyApproved && approvalStatus !== 'Approved') ? null : resolvedUrl,
+        photoApprovalStatus: approvalStatus,
+        photoApprovedBy: r.photo_approved_by || null,
+        photoApprovedAt: r.photo_approved_at || null,
+        photoRejectionReason: r.photo_rejection_reason || null,
+        notes: r.notes,
+        createdAt: r.created_at,
+      };
+    }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -84,9 +99,13 @@ router.get('/', async (req, res) => {
 // GET individual patrol log photo cleanly on demand
 router.get('/:id/photo', async (req, res) => {
   try {
-    const { rows } = await query('SELECT photo_url FROM patrol_logs WHERE id = $1 LIMIT 1', [req.params.id]);
+    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const { rows } = await query("SELECT photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM patrol_logs WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
+    }
+    if (onlyApproved && rows[0].photo_approval_status !== 'Approved') {
+      return res.status(403).json({ error: 'Photo awaiting Ops Admin approval' });
     }
     const raw = rows[0].photo_url;
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
@@ -166,8 +185,8 @@ router.post('/', async (req, res) => {
     const { rows } = await query(
       `INSERT INTO patrol_logs (
         id, officer_id, site_id, checkpoint_name, patrol_shift, status, latitude, longitude,
-        is_geofence_verified, distance_meters, photo_url, notes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        is_geofence_verified, distance_meters, photo_url, notes, photo_approval_status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Pending')
       RETURNING *`,
       [
         id,
@@ -204,6 +223,44 @@ router.post('/', async (req, res) => {
     } catch (ignoreErr) {}
   } catch (err) {
     console.error('Patrol log submission error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /:id/photo-approval: Ops Admin approve/reject night patrol inspection photo
+router.patch('/:id/photo-approval', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy, rejectionReason } = req.body || {};
+    const validStatuses = ['Approved', 'Rejected', 'Pending'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
+    }
+    const approver = approvedBy || 'Ops Admin';
+    const { rows } = await query(
+      `UPDATE patrol_logs
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE id = $4
+       RETURNING id, officer_id, site_id, checkpoint_name, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
+      [status, approver, rejectionReason || null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Patrol log not found' });
+    }
+    res.json({
+      success: true,
+      id,
+      photoApprovalStatus: rows[0].photo_approval_status,
+      photoApprovedBy: rows[0].photo_approved_by,
+      photoApprovedAt: rows[0].photo_approved_at,
+      photoRejectionReason: rows[0].photo_rejection_reason,
+      patrolLog: rows[0],
+    });
+  } catch (err) {
+    console.error('Patrol photo approval error:', err);
     res.status(500).json({ error: err.message });
   }
 });

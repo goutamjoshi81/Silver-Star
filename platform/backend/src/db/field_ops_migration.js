@@ -68,8 +68,29 @@ export async function runFieldOpsMigrations() {
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
     ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS client_id VARCHAR(50) REFERENCES clients(id) ON DELETE SET NULL;
+    ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS photo_approval_status VARCHAR(20) DEFAULT 'Pending';
+    ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS photo_approved_by VARCHAR(100);
+    ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS photo_approved_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE site_muster_audits ADD COLUMN IF NOT EXISTS photo_rejection_reason TEXT;
   `);
   console.log(' - Site muster audits table created for frontline roll-call audits.');
+
+  // Ensure Ops Admin photo approval columns exist on patrol_logs and attendance tables
+  await query(`
+    ALTER TABLE patrol_logs ADD COLUMN IF NOT EXISTS photo_approval_status VARCHAR(20) DEFAULT 'Pending';
+    ALTER TABLE patrol_logs ADD COLUMN IF NOT EXISTS photo_approved_by VARCHAR(100);
+    ALTER TABLE patrol_logs ADD COLUMN IF NOT EXISTS photo_approved_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE patrol_logs ADD COLUMN IF NOT EXISTS photo_rejection_reason TEXT;
+
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS photo_approval_status VARCHAR(20) DEFAULT 'Pending';
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS photo_approved_by VARCHAR(100);
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS photo_approved_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS photo_rejection_reason TEXT;
+
+    UPDATE site_muster_audits SET photo_approval_status = 'Pending' WHERE photo_approval_status IS NULL;
+    UPDATE patrol_logs SET photo_approval_status = 'Pending' WHERE photo_approval_status IS NULL;
+    UPDATE attendance SET photo_approval_status = 'Pending' WHERE photo_approval_status IS NULL;
+  `);
 
   // 7. Create patrol_assignments table for Night Patrol assignments by Operations
   await query(`

@@ -355,7 +355,7 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       });
 
       // Update local status
-      setAssignedClients(prev => prev.map((s, idx) => idx === selectedSiteIndex ? { ...s, todayAuditCompleted: true } : s));
+      setAssignedClients(prev => prev.map((s, idx) => idx === selectedSiteIndex ? { ...s, todayAuditCompleted: true, todayAudit: { ...(s.todayAudit || {}), photo_approval_status: 'Pending' } } : s));
       setMusterPhoto(null);
       setMusterPhotoMeta(null);
     } catch (err: any) {
@@ -407,7 +407,7 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
       });
 
       // Update status of assignment
-      setAssignedPatrols(prev => prev.map((p, idx) => idx === selectedPatrolIndex ? { ...p, status: 'Completed' } : p));
+      setAssignedPatrols(prev => prev.map((p, idx) => idx === selectedPatrolIndex ? { ...p, status: 'Completed', completedLog: { ...(p.completedLog || {}), photo_approval_status: 'Pending' } } : p));
       setPatrolPhoto(null);
       setPatrolPhotoMeta(null);
     } catch (err: any) {
@@ -590,9 +590,24 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
             </div>
 
             {activeClientSite.todayAuditCompleted && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                <Check size={11} /> Muster Done
-              </span>
+              <div className="flex items-center gap-1 flex-wrap justify-end">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                  <Check size={11} /> Muster Done
+                </span>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                  activeClientSite.todayAudit?.photo_approval_status === 'Approved'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : activeClientSite.todayAudit?.photo_approval_status === 'Rejected'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}>
+                  {activeClientSite.todayAudit?.photo_approval_status === 'Approved'
+                    ? '✓ Photo Approved'
+                    : activeClientSite.todayAudit?.photo_approval_status === 'Rejected'
+                    ? '✕ Photo Rejected'
+                    : '⏳ Photo Pending Ops'}
+                </span>
+              </div>
             )}
           </div>
 
@@ -802,14 +817,31 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
               </div>
             </div>
 
-            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-              activePatrol.status === 'Completed'
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border border-amber-200'
-            }`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${activePatrol.status === 'Completed' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
-              {activePatrol.status || 'Pending'}
-            </span>
+            <div className="flex items-center gap-1 flex-wrap justify-end">
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                activePatrol.status === 'Completed'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+              }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${activePatrol.status === 'Completed' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
+                {activePatrol.status || 'Pending'}
+              </span>
+              {activePatrol.completedLog && (
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                  activePatrol.completedLog.photo_approval_status === 'Approved'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : activePatrol.completedLog.photo_approval_status === 'Rejected'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}>
+                  {activePatrol.completedLog.photo_approval_status === 'Approved'
+                    ? '✓ Photo Approved'
+                    : activePatrol.completedLog.photo_approval_status === 'Rejected'
+                    ? '✕ Photo Rejected'
+                    : '⏳ Photo Pending Ops'}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Multiple Night Patrol Checkpoints Selector Tabs */}
@@ -994,6 +1026,10 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
               </div>
             </div>
 
+            <p className="text-[11px] bg-amber-50 text-amber-800 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+              ⏳ Photo submitted for Ops Admin approval. Once approved, it will display in the app.
+            </p>
+
             <button
               onClick={() => setMusterSuccessModal(null)}
               className="w-full py-2.5 bg-[#1A2B79] hover:bg-[#121c50] text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
@@ -1033,6 +1069,10 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
                 <strong className="font-mono">{patrolSuccessModal.time}</strong>
               </p>
             </div>
+
+            <p className="text-[11px] bg-amber-50 text-amber-800 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+              ⏳ Patrol photo submitted for Ops Admin approval. Once approved, it will display in the app.
+            </p>
 
             <button
               onClick={() => setPatrolSuccessModal(null)}

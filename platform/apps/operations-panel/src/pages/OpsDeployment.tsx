@@ -75,8 +75,10 @@ export default function OpsDeployment() {
   }>({ open: false })
   const [selectedPhotoFilterClient, setSelectedPhotoFilterClient] = useState<string>('All')
   const [selectedPhotoFilterSite, setSelectedPhotoFilterSite] = useState<string>('All')
+  const [selectedPhotoFilterStatus, setSelectedPhotoFilterStatus] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All')
   const [photoSearchQuery, setPhotoSearchQuery] = useState<string>('')
   const [selectedFullPhoto, setSelectedFullPhoto] = useState<string | null>(null)
+  const [approvingPhotoId, setApprovingPhotoId] = useState<string | null>(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -432,6 +434,38 @@ export default function OpsDeployment() {
     } finally {
       setSavingStrength(false)
       setTimeout(() => setToastMessage(null), 3500)
+    }
+  }
+
+  const handlePhotoApproval = async (proofId: string, status: 'Approved' | 'Rejected' | 'Pending') => {
+    if (approvingPhotoId) return
+    setApprovingPhotoId(proofId)
+    try {
+      const res = await api.approveDeploymentPhotoEvidence(proofId, { status, approvedBy: 'Ops Admin' })
+      setPhotoEvidenceList(prev =>
+        prev.map(p =>
+          p.id === proofId
+            ? {
+                ...p,
+                photoApprovalStatus: res.photoApprovalStatus || status,
+                photoApprovedBy: res.photoApprovedBy || (status === 'Pending' ? null : 'Ops Admin'),
+                photoApprovedAt: res.photoApprovedAt || new Date().toISOString(),
+              }
+            : p
+        )
+      )
+      setToastMessage(
+        status === 'Approved'
+          ? '✓ Photo approved! Now visible in the mobile app.'
+          : status === 'Rejected'
+          ? 'Photo rejected and hidden from mobile app.'
+          : 'Photo reset to Pending Ops Approval.'
+      )
+    } catch (err: any) {
+      setToastMessage(`Error updating photo approval: ${err.message}`)
+    } finally {
+      setApprovingPhotoId(null)
+      setTimeout(() => setToastMessage(null), 4000)
     }
   }
 
@@ -1270,21 +1304,40 @@ export default function OpsDeployment() {
               </div>
             </div>
 
-            {/* SEPARATION NOTICE */}
+            {/* APPROVAL NOTICE */}
             <div className="bg-purple-50/70 border border-purple-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-purple-900 shrink-0">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="text-purple-600 shrink-0" size={16} />
                 <span>
-                  <strong>Frontline Turnout Verification:</strong> Verified physical muster photos captured by Field Officers during day shifts and site roll-calls.
+                  <strong>Ops Admin Approval Gate:</strong> Photos uploaded by Field Officers require Ops Admin approval before displaying in the mobile app.
                 </span>
               </div>
-              <span className="text-[10px] font-bold text-purple-700 bg-white px-2.5 py-1 rounded-full border border-purple-200 shadow-2xs self-start sm:self-auto">
-                Independent from Night Patrols
-              </span>
+              <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 shadow-2xs">
+                  {photoEvidenceList.filter(p => (p.photoApprovalStatus || 'Pending') === 'Pending').length} Pending Approval
+                </span>
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full border border-emerald-200 shadow-2xs">
+                  {photoEvidenceList.filter(p => p.photoApprovalStatus === 'Approved').length} Approved
+                </span>
+              </div>
             </div>
 
             {/* Filter Bar inside Modal */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-gray-50 p-3 rounded-xl border border-gray-200 shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-gray-50 p-3 rounded-xl border border-gray-200 shrink-0">
+              {/* Approval Status Filter */}
+              <div>
+                <label className="block text-[11px] font-bold text-gray-600 mb-1">Approval Status</label>
+                <select
+                  value={selectedPhotoFilterStatus}
+                  onChange={e => setSelectedPhotoFilterStatus(e.target.value as any)}
+                  className="w-full text-xs font-medium border border-gray-300 rounded-lg p-1.5 bg-white text-gray-800 focus:ring-1 focus:ring-purple-600"
+                >
+                  <option value="All">All Photos</option>
+                  <option value="Pending">Pending Approval</option>
+                  <option value="Approved">Approved (Live in App)</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
               {/* Client Filter */}
               <div>
                 <label className="block text-[11px] font-bold text-gray-600 mb-1">Filter Client</label>
@@ -1341,6 +1394,10 @@ export default function OpsDeployment() {
             <div className="overflow-y-auto space-y-4 pr-1 flex-1 min-h-[240px]">
               {(() => {
                 const filtered = photoEvidenceList.filter(item => {
+                  const itemStatus = item.photoApprovalStatus || 'Pending'
+                  if (selectedPhotoFilterStatus !== 'All' && itemStatus !== selectedPhotoFilterStatus) {
+                    return false
+                  }
                   if (selectedPhotoFilterClient !== 'All' && item.clientId !== selectedPhotoFilterClient) {
                     return false
                   }
@@ -1397,10 +1454,21 @@ export default function OpsDeployment() {
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/60 text-white backdrop-blur-xs border border-white/20">
                                 {proof.date} • {proof.shift || 'Day Shift'}
                               </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/90 text-white backdrop-blur-xs flex items-center gap-1">
-                                <ShieldCheck size={11} />
-                                {proof.isGeofenceVerified ? 'GPS Verified' : 'Field Logged'}
-                              </span>
+                              <div className="flex items-center gap-1">
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-xs flex items-center gap-1 ${
+                                  (proof.photoApprovalStatus || 'Pending') === 'Approved'
+                                    ? 'bg-emerald-600/95 text-white'
+                                    : (proof.photoApprovalStatus || 'Pending') === 'Rejected'
+                                    ? 'bg-rose-600/95 text-white'
+                                    : 'bg-amber-500/95 text-white'
+                                }`}>
+                                  {(proof.photoApprovalStatus || 'Pending') === 'Approved' ? '✓ Approved' : (proof.photoApprovalStatus || 'Pending') === 'Rejected' ? '✕ Rejected' : '⏳ Pending Approval'}
+                                </span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800/80 text-white backdrop-blur-xs flex items-center gap-1">
+                                  <ShieldCheck size={11} />
+                                  {proof.isGeofenceVerified ? 'GPS Verified' : 'Field Logged'}
+                                </span>
+                              </div>
                             </div>
 
                             <div className="flex items-center justify-between gap-2 text-white">
@@ -1487,24 +1555,55 @@ export default function OpsDeployment() {
                           </div>
 
                           {/* Footer Actions */}
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
-                            <span className="text-[10px] text-gray-400 font-mono">
-                              Audit ID: {proof.id}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <a
-                                href={proof.photoUrl}
-                                download={`SilverStar_Staff_Proof_${proof.id}.jpg`}
-                                className="px-2.5 py-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg flex items-center gap-1 transition-colors"
-                              >
-                                <Download size={11} /> Download Proof
-                              </a>
+                          <div className="space-y-2 pt-2 border-t border-gray-100">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[10px] text-gray-400 font-mono">
+                                Audit ID: {proof.id}
+                                {proof.photoApprovedBy ? ` • By ${proof.photoApprovedBy}` : ''}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <a
+                                  href={proof.photoUrl}
+                                  download={`SilverStar_Staff_Proof_${proof.id}.jpg`}
+                                  className="px-2 py-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg flex items-center gap-1 transition-colors"
+                                >
+                                  <Download size={11} /> Download
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedFullPhoto(proof.photoUrl)}
+                                  className="px-2 py-1 text-[11px] font-bold text-gray-700 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center gap-1 transition-colors"
+                                >
+                                  <Eye size={11} /> Fullscreen
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => setSelectedFullPhoto(proof.photoUrl)}
-                                className="px-2.5 py-1 text-[11px] font-bold text-gray-700 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center gap-1 transition-colors"
+                                disabled={approvingPhotoId === proof.id || (proof.photoApprovalStatus || 'Pending') === 'Approved'}
+                                onClick={() => handlePhotoApproval(proof.id, 'Approved')}
+                                className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                                  (proof.photoApprovalStatus || 'Pending') === 'Approved'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                                }`}
                               >
-                                <Eye size={11} /> Fullscreen
+                                <Check size={12} />
+                                {(proof.photoApprovalStatus || 'Pending') === 'Approved' ? 'Approved (Visible in App)' : approvingPhotoId === proof.id ? 'Updating...' : 'Approve Photo'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={approvingPhotoId === proof.id || (proof.photoApprovalStatus || 'Pending') === 'Rejected'}
+                                onClick={() => handlePhotoApproval(proof.id, 'Rejected')}
+                                className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                                  (proof.photoApprovalStatus || 'Pending') === 'Rejected'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200 cursor-default'
+                                    : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                }`}
+                              >
+                                <X size={12} />
+                                {(proof.photoApprovalStatus || 'Pending') === 'Rejected' ? 'Rejected' : 'Reject'}
                               </button>
                             </div>
                           </div>

@@ -421,13 +421,16 @@ router.post('/assign-officer', async (req, res) => {
 // GET /photo-evidence: Fetch staff photo evidence & roll-call muster proofs uploaded by field officers
 router.get('/photo-evidence', async (req, res) => {
   try {
-    const { clientId, siteId, officerId, date, search } = req.query;
+    const { clientId, siteId, officerId, date, search, photoStatus, approvedOnly } = req.query;
+    const onlyApproved = approvedOnly === 'true' || approvedOnly === '1';
     const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
       SELECT sma.id, sma.officer_id, sma.site_id, sma.date, sma.shift,
              sma.total_sanctioned, sma.total_present, sma.total_absent,
              CASE WHEN length(sma.muster_photo_url) > 10000 THEN ('/api/deployments/photo-evidence/' || sma.id || '/image') ELSE sma.muster_photo_url END AS muster_photo_url,
              sma.latitude, sma.longitude, sma.is_geofence_verified, sma.distance_meters, sma.notes, sma.staff_records, sma.created_at,
+             COALESCE(sma.photo_approval_status, 'Pending') AS photo_approval_status,
+             sma.photo_approved_by, sma.photo_approved_at, sma.photo_rejection_reason,
              s.name as site_name, s.address as site_address,
              COALESCE(sma.client_id, s.client_id, c.id) as client_id,
              COALESCE(c.name, 'Corporate Client') as client_name,
@@ -460,6 +463,10 @@ router.get('/photo-evidence', async (req, res) => {
         sql += ` AND sma.date = $${params.length}`;
       }
     }
+    if (photoStatus && photoStatus !== 'All') {
+      params.push(photoStatus);
+      sql += ` AND COALESCE(sma.photo_approval_status, 'Pending') = $${params.length}`;
+    }
     if (search && search.trim()) {
       params.push(`%${search.trim()}%`);
       sql += ` AND (c.name ILIKE $${params.length} OR s.name ILIKE $${params.length} OR e.name ILIKE $${params.length} OR e.employee_code ILIKE $${params.length} OR sma.notes ILIKE $${params.length})`;
@@ -485,9 +492,15 @@ router.get('/photo-evidence', async (req, res) => {
       totalSanctioned: r.total_sanctioned,
       totalPresent: r.total_present,
       totalAbsent: r.total_absent,
-      photoUrl: typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
-        ? `${origin}${r.muster_photo_url}`
-        : r.muster_photo_url,
+      photoUrl: (onlyApproved && (r.photo_approval_status || 'Pending') !== 'Approved')
+        ? null
+        : (typeof r.muster_photo_url === 'string' && r.muster_photo_url.startsWith('/api/')
+            ? `${origin}${r.muster_photo_url}`
+            : r.muster_photo_url),
+      photoApprovalStatus: r.photo_approval_status || 'Pending',
+      photoApprovedBy: r.photo_approved_by || null,
+      photoApprovedAt: r.photo_approved_at || null,
+      photoRejectionReason: r.photo_rejection_reason || null,
       latitude: r.latitude,
       longitude: r.longitude,
       isGeofenceVerified: r.is_geofence_verified,
@@ -505,9 +518,13 @@ router.get('/photo-evidence', async (req, res) => {
 // GET /photo-evidence/:id/image: Stream individual photo evidence cleanly on demand
 router.get('/photo-evidence/:id/image', async (req, res) => {
   try {
-    const { rows } = await query('SELECT muster_photo_url FROM site_muster_audits WHERE id = $1 LIMIT 1', [req.params.id]);
+    const onlyApproved = req.query.approvedOnly === 'true' || req.query.approvedOnly === '1';
+    const { rows } = await query("SELECT muster_photo_url, COALESCE(photo_approval_status, 'Pending') AS photo_approval_status FROM site_muster_audits WHERE id = $1 LIMIT 1", [req.params.id]);
     if (rows.length === 0 || !rows[0].muster_photo_url) {
       return res.status(404).json({ error: 'Photo not found' });
+    }
+    if (onlyApproved && rows[0].photo_approval_status !== 'Approved') {
+      return res.status(403).json({ error: 'Photo awaiting Ops Admin approval' });
     }
     const raw = rows[0].muster_photo_url;
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
@@ -556,8 +573,8 @@ router.post('/photo-evidence', async (req, res) => {
     const { rows } = await query(`
       INSERT INTO site_muster_audits (
         id, officer_id, site_id, client_id, date, shift, total_sanctioned, total_present, total_absent,
-        muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        muster_photo_url, latitude, longitude, is_geofence_verified, distance_meters, notes, staff_records, photo_approval_status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Pending')
       RETURNING *
     `, [
       auditId,
@@ -586,6 +603,56 @@ router.post('/photo-evidence', async (req, res) => {
     });
   } catch (err) {
     console.error('Error in /deployments/photo-evidence:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /photo-evidence/:id/approval: Ops Admin approve/reject Field Officer photo proof (cascades to muster attendance)
+router.patch('/photo-evidence/:id/approval', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy, rejectionReason } = req.body || {};
+    const validStatuses = ['Approved', 'Rejected', 'Pending'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: 'status must be Approved, Rejected, or Pending' });
+    }
+    const approver = approvedBy || 'Ops Admin';
+    const { rows } = await query(
+      `UPDATE site_muster_audits
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE id = $4
+       RETURNING id, site_id, client_id, officer_id, photo_approval_status, photo_approved_by, photo_approved_at, photo_rejection_reason`,
+      [status, approver, rejectionReason || null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Photo evidence audit not found' });
+    }
+
+    // Cascade approval state to attendance rows linked to this muster audit
+    await query(
+      `UPDATE attendance
+       SET photo_approval_status = $1,
+           photo_approved_by = CASE WHEN $1 = 'Pending' THEN NULL ELSE $2 END,
+           photo_approved_at = CASE WHEN $1 = 'Pending' THEN NULL ELSE CURRENT_TIMESTAMP END,
+           photo_rejection_reason = CASE WHEN $1 = 'Rejected' THEN COALESCE($3, photo_rejection_reason) ELSE NULL END
+       WHERE audit_id = $4`,
+      [status, approver, rejectionReason || null, id]
+    );
+
+    res.json({
+      success: true,
+      id,
+      photoApprovalStatus: rows[0].photo_approval_status,
+      photoApprovedBy: rows[0].photo_approved_by,
+      photoApprovedAt: rows[0].photo_approved_at,
+      photoRejectionReason: rows[0].photo_rejection_reason,
+      audit: rows[0],
+    });
+  } catch (err) {
+    console.error('Error approving photo evidence:', err);
     res.status(500).json({ error: err.message });
   }
 });

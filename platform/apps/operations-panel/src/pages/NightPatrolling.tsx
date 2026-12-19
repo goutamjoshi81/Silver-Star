@@ -15,7 +15,9 @@ export default function NightPatrolling() {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [filterShift, setFilterShift] = useState<string>('ALL')
   const [filterStatus, setFilterStatus] = useState<string>('ALL')
+  const [filterPhotoApproval, setFilterPhotoApproval] = useState<string>('ALL')
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [approvingPatrolId, setApprovingPatrolId] = useState<string | null>(null)
 
   // Master Data
   const [sitesList, setSitesList] = useState<any[]>(SITES)
@@ -24,6 +26,7 @@ export default function NightPatrolling() {
 
   // Photo Lightbox Modal
   const [photoModal, setPhotoModal] = useState<{
+    id?: string
     url: string
     title: string
     checkpoint: string
@@ -32,6 +35,8 @@ export default function NightPatrolling() {
     isVerified: boolean
     notes?: string
     distanceMeters?: number
+    photoApprovalStatus?: string
+    photoApprovedBy?: string
   } | null>(null)
 
   // Add Night Patrol Assignment Modal State
@@ -96,6 +101,40 @@ export default function NightPatrolling() {
     await loadData()
     setFeedback('✓ Night patrol records and assignments refreshed from server.')
     setTimeout(() => setFeedback(null), 3000)
+  }
+
+  const handlePatrolPhotoApproval = async (logId: string, status: 'Approved' | 'Rejected') => {
+    if (approvingPatrolId) return
+    setApprovingPatrolId(logId)
+    try {
+      const res = await api.approvePatrolPhoto(logId, { status, approvedBy: 'Ops Admin' })
+      setPatrolLogs(prev =>
+        prev.map(l =>
+          l.id === logId
+            ? {
+                ...l,
+                photoApprovalStatus: res.photoApprovalStatus || status,
+                photoApprovedBy: 'Ops Admin',
+              }
+            : l
+        )
+      )
+      setPhotoModal(prev =>
+        prev && prev.id === logId
+          ? { ...prev, photoApprovalStatus: res.photoApprovalStatus || status, photoApprovedBy: 'Ops Admin' }
+          : prev
+      )
+      setFeedback(
+        status === 'Approved'
+          ? '✓ Patrol photo approved and now visible in the mobile app.'
+          : 'Patrol photo rejected and hidden from mobile app.'
+      )
+    } catch (err: any) {
+      setFeedback(`Error updating patrol photo approval: ${err.message}`)
+    } finally {
+      setApprovingPatrolId(null)
+      setTimeout(() => setFeedback(null), 4000)
+    }
   }
 
   // Filter available Field Officers
@@ -210,10 +249,11 @@ export default function NightPatrolling() {
   const verifiedRate = totalPatrols > 0 ? Math.round((verifiedCount / totalPatrols) * 100) : 100
   const secureCount = patrolLogs.filter(p => p.status === 'All Secure').length
 
-  // Filtered list based on search, shift, status
+  // Filtered list based on search, shift, status, photo approval
   const filteredLogs = patrolLogs.filter(log => {
     if (filterShift !== 'ALL' && log.patrolShift && !log.patrolShift.includes(filterShift)) return false
     if (filterStatus !== 'ALL' && log.status !== filterStatus) return false
+    if (filterPhotoApproval !== 'ALL' && (log.photoApprovalStatus || 'Pending') !== filterPhotoApproval) return false
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       const checkpointMatch = log.checkpointName?.toLowerCase().includes(q)
@@ -394,6 +434,17 @@ export default function NightPatrolling() {
               <option value="All Secure">All Secure</option>
               <option value="Incident Noticed">Incident Noticed</option>
             </select>
+
+            <select
+              value={filterPhotoApproval}
+              onChange={e => setFilterPhotoApproval(e.target.value)}
+              className="text-xs bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 font-semibold text-gray-700"
+            >
+              <option value="ALL">All Photo Approvals</option>
+              <option value="Pending">Pending Ops Approval</option>
+              <option value="Approved">Approved (Live in App)</option>
+              <option value="Rejected">Rejected</option>
+            </select>
           </div>
         )}
       </div>
@@ -520,15 +571,19 @@ export default function NightPatrolling() {
                     <th className="px-4 py-3 font-bold">Shift & Time</th>
                     <th className="px-4 py-3 font-bold">GPS Geofence Status</th>
                     <th className="px-4 py-3 font-bold">Security Finding</th>
+                    <th className="px-4 py-3 font-bold">Ops Photo Approval</th>
                     <th className="px-4 py-3 font-bold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {filteredLogs.map(log => (
+                  {filteredLogs.map(log => {
+                    const approvalStatus = log.photoApprovalStatus || 'Pending'
+                    return (
                     <tr key={log.id} className="hover:bg-gray-50/70 transition-colors">
                       <td className="px-4 py-3">
                         <button
                           onClick={() => setPhotoModal({
+                            id: log.id,
                             url: log.photoUrl || '/silverstar-icon-512.png',
                             title: log.checkpointName,
                             checkpoint: log.checkpointName,
@@ -537,6 +592,8 @@ export default function NightPatrolling() {
                             isVerified: log.isGeofenceVerified,
                             notes: log.notes,
                             distanceMeters: log.distanceMeters,
+                            photoApprovalStatus: approvalStatus,
+                            photoApprovedBy: log.photoApprovedBy,
                           })}
                           className="relative w-12 h-12 rounded-xl overflow-hidden border border-gray-200 shadow-xs hover:ring-2 hover:ring-[#202B75] transition-all cursor-pointer group"
                         >
@@ -586,24 +643,62 @@ export default function NightPatrolling() {
                       </td>
 
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => setPhotoModal({
-                            url: log.photoUrl || '/silverstar-icon-512.png',
-                            title: log.checkpointName,
-                            checkpoint: log.checkpointName,
-                            officer: log.officerName || log.officerId,
-                            time: log.createdAt ? new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '11:15 PM',
-                            isVerified: log.isGeofenceVerified,
-                            notes: log.notes,
-                            distanceMeters: log.distanceMeters,
-                          })}
-                          className="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
-                        >
-                          View Proof
-                        </button>
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                          approvalStatus === 'Approved'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : approvalStatus === 'Rejected'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}>
+                          {approvalStatus === 'Approved' ? '✓ Approved' : approvalStatus === 'Rejected' ? '✕ Rejected' : '⏳ Pending'}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            onClick={() => setPhotoModal({
+                              id: log.id,
+                              url: log.photoUrl || '/silverstar-icon-512.png',
+                              title: log.checkpointName,
+                              checkpoint: log.checkpointName,
+                              officer: log.officerName || log.officerId,
+                              time: log.createdAt ? new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '11:15 PM',
+                              isVerified: log.isGeofenceVerified,
+                              notes: log.notes,
+                              distanceMeters: log.distanceMeters,
+                              photoApprovalStatus: approvalStatus,
+                              photoApprovedBy: log.photoApprovedBy,
+                            })}
+                            className="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors cursor-pointer"
+                          >
+                            View Proof
+                          </button>
+                          {approvalStatus !== 'Approved' && (
+                            <button
+                              type="button"
+                              disabled={approvingPatrolId === log.id}
+                              onClick={() => handlePatrolPhotoApproval(log.id, 'Approved')}
+                              className="px-2.5 py-1 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                            >
+                              <Check size={12} /> Approve
+                            </button>
+                          )}
+                          {approvalStatus !== 'Rejected' && (
+                            <button
+                              type="button"
+                              disabled={approvingPatrolId === log.id}
+                              onClick={() => handlePatrolPhotoApproval(log.id, 'Rejected')}
+                              className="px-2 py-1 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -928,6 +1023,45 @@ export default function NightPatrolling() {
                 <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 text-slate-300 text-[11px]">
                   <strong className="text-white block mb-0.5">Officer Notes:</strong>
                   {photoModal.notes}
+                </div>
+              )}
+              {photoModal.id && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                    photoModal.photoApprovalStatus === 'Approved'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : photoModal.photoApprovalStatus === 'Rejected'
+                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                  }`}>
+                    {photoModal.photoApprovalStatus === 'Approved'
+                      ? '✓ Approved for Mobile App'
+                      : photoModal.photoApprovalStatus === 'Rejected'
+                      ? '✕ Rejected'
+                      : '⏳ Pending Ops Admin Approval'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {photoModal.photoApprovalStatus !== 'Approved' && (
+                      <button
+                        type="button"
+                        disabled={approvingPatrolId === photoModal.id}
+                        onClick={() => handlePatrolPhotoApproval(photoModal.id!, 'Approved')}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <Check size={13} /> Approve Photo
+                      </button>
+                    )}
+                    {photoModal.photoApprovalStatus !== 'Rejected' && (
+                      <button
+                        type="button"
+                        disabled={approvingPatrolId === photoModal.id}
+                        onClick={() => handlePatrolPhotoApproval(photoModal.id!, 'Rejected')}
+                        className="px-3 py-1.5 bg-rose-600/90 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <X size={13} /> Reject
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
