@@ -36,7 +36,7 @@
   </script>
   <style>
     body {
-      background: radial-gradient(circle at 50% 0%, #0d274c 0%, #061325 70%);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 65%, #f1f5f9 100%);
       min-height: 100vh;
     }
     .portal-card {
@@ -44,42 +44,38 @@
     }
     .portal-card:hover {
       transform: translateY(-4px);
-      box-shadow: 0 20px 35px -10px rgba(6, 182, 212, 0.25);
+      box-shadow: 0 20px 35px -10px rgba(32, 43, 117, 0.14);
     }
   </style>
 </head>
-<body class="text-slate-100 font-sans selection:bg-cyan-500 selection:text-white flex flex-col justify-between min-h-screen">
+<body class="text-slate-800 font-sans selection:bg-cyan-500 selection:text-white flex flex-col justify-between min-h-screen">
 
-  <!-- Top Announcement / System Status Bar -->
-  <header class="border-b border-slate-800/80 bg-navy-900/60 backdrop-blur-md sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <img src="/silverstar-logo-white-text.png" alt="Silver Star — Your True Business Partners" class="h-9 sm:h-10 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]" onerror="this.src='/silverstar-icon-light.png'" />
-        <div class="hidden sm:block border-l border-slate-700/80 pl-3">
-          <span class="font-display font-bold text-sm tracking-wide text-white block leading-tight">SILVER STAR</span>
-          <span class="text-[11px] text-cyan-400 font-semibold tracking-wider uppercase block">Facility Management Pvt. Ltd.</span>
-        </div>
+  <!-- Top White Brand Header -->
+  <header class="border-b border-slate-200 bg-white sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 max-w-full">
+        <img src="/silverstar-logo-since2012.png" alt="Silver Star — Your True Business Partners · Since 2012" class="h-14 sm:h-16 md:h-20 w-auto max-w-[82vw] sm:max-w-[340px] object-contain" onerror="this.src='/silverstar-logo-white-bg.png'" />
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
         <!-- Live API Status Indicator -->
-        <div id="apiStatusBadge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs text-slate-300">
+        <div id="apiStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs text-slate-700">
           <span class="relative flex h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span id="apiStatusText" class="font-medium">Checking System API...</span>
+          <span id="apiStatusText" class="font-semibold">Checking System API...</span>
         </div>
 
-        <a href="/downloads/silverstar-app.apk" download="SilverStar-One.apk" class="text-xs font-bold px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5">
+        <a href="/downloads/silverstar-app.apk" download="SilverStar-One.apk" class="text-xs font-bold px-4 py-2 rounded-lg bg-[#202B75] hover:bg-[#16205a] text-white shadow-sm transition flex items-center gap-1.5">
           <span>📲 Download Android App</span>
         </a>
 
-        <a href="/verify/SS-FOUNDER-01" target="_blank" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition flex items-center gap-1.5">
+        <a href="/verify/SS-FOUNDER-01" target="_blank" class="text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1.5">
           <span>🛡️ Verify Smart Badge</span>
         </a>
 
-        <a href="/db-admin.php" target="_blank" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition flex items-center gap-1.5">
+        <a href="/db-admin.php" target="_blank" class="text-xs font-semibold px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition flex items-center gap-1.5">
           <span>🗄️ Database GUI</span>
         </a>
 
@@ -90,33 +86,33 @@
   <!-- Hero Header -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-grow w-full">
     <div class="text-center max-w-3xl mx-auto mb-8">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/20 text-cyan-300 text-xs font-semibold mb-4">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#202B75] text-xs font-semibold mb-4">
         <span>⚡ UNIFIED PLATFORM GATEWAY</span>
-        <span class="text-slate-500">•</span>
+        <span class="text-slate-400">•</span>
         <span>PRODUCTION VPS (129.121.170.111)</span>
       </div>
-      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-white tracking-tight leading-tight">
-        Enterprise Management <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">Portals</span>
+      <h1 class="text-3xl sm:text-4xl md:text-5xl font-display font-extrabold text-[#202B75] tracking-tight leading-tight">
+        Enterprise Management <span class="text-[#0284c7]">Portals</span>
       </h1>
-      <p class="mt-3 text-slate-300 text-sm sm:text-base leading-relaxed">
+      <p class="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed">
         Select your designated departmental console below. Direct access without port numbers.
       </p>
     </div>
 
     <!-- Mobile Application Download Banner -->
-    <section class="mb-10 bg-navy-850/95 border border-cyan-500/30 rounded-2xl p-5 sm:p-6 shadow-xl shadow-cyan-950/30 flex flex-col md:flex-row items-center justify-between gap-5">
+    <section class="mb-10 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-md flex flex-col md:flex-row items-center justify-between gap-5">
       <div class="flex items-center gap-4 text-left">
-        <div class="w-16 h-16 flex items-center justify-center shrink-0">
-          <img src="/silverstar-icon-light.png" alt="Silver Star App Icon" class="w-full h-full object-contain drop-shadow-[0_4px_12px_rgba(38,188,238,0.4)]" />
+        <div class="w-20 h-20 flex items-center justify-center shrink-0">
+          <img src="/silverstar-icon-1024.png" alt="Silver Star App Icon" class="w-full h-full object-contain" />
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-lg sm:text-xl font-display font-bold text-white">Silver Star One — Mobile Application</h2>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+            <h2 class="text-lg sm:text-xl font-display font-bold text-[#202B75]">Silver Star One — Mobile Application</h2>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[#0284c7]">
               Latest Android APK
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed max-w-2xl">
+          <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed max-w-2xl">
             Install the official Silver Star mobile app on Android devices for Field Officer Attendance Audits, Night Patrolling GPS Proof, Staff Deployment &amp; Client Portal billing access.
           </p>
         </div>
@@ -126,14 +122,14 @@
         <a
           href="/downloads/silverstar-app.apk"
           download="SilverStar-One.apk"
-          class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-cyan-500/25 transition active:scale-[0.98]"
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-[#202B75] hover:bg-[#16205a] text-white font-bold text-sm shadow-md transition active:scale-[0.98]"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
           <span>Download Application (.apk)</span>
         </a>
         <a
           href="/field-officer"
-          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold text-xs transition"
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#202B75] font-semibold text-xs transition"
         >
           <span>Open Web Version →</span>
         </a>
@@ -144,170 +140,170 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
       <!-- 1. Super Admin Panel -->
-      <a href="/super-admin" class="portal-card group relative bg-navy-850/90 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between hover:border-cyan-500/50">
+      <a href="/super-admin" class="portal-card group relative bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-[#26BCEE] shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 text-2xl group-hover:scale-110 transition">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 text-2xl group-hover:scale-110 transition">
               🛡️
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700">
               Executive
             </span>
           </div>
-          <h2 class="text-xl font-display font-bold text-white group-hover:text-cyan-300 transition">Super Admin Panel</h2>
+          <h2 class="text-xl font-display font-bold text-[#202B75] group-hover:text-[#0284c7] transition">Super Admin Panel</h2>
           <p class="text-xs text-slate-400 font-mono mt-0.5">/super-admin</p>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+          <p class="text-sm text-slate-600 mt-3 leading-relaxed">
             Central governance console. Manage client master records, financial billing, executive audits, platform settings, and live service offerings.
           </p>
-          <ul class="mt-4 space-y-1.5 text-xs text-slate-300">
+          <ul class="mt-4 space-y-1.5 text-xs text-slate-600">
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> Service Catalogue Manager
+              <span class="text-[#0284c7] font-bold">✓</span> Service Catalogue Manager
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> Client Contracts & Billing
+              <span class="text-[#0284c7] font-bold">✓</span> Client Contracts &amp; Billing
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> System Logs & User Governance
+              <span class="text-[#0284c7] font-bold">✓</span> System Logs &amp; User Governance
             </li>
           </ul>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-semibold text-cyan-400 group-hover:translate-x-1 transition">
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-[#0284c7] group-hover:translate-x-1 transition">
           <span>Launch Super Admin</span>
           <span>→</span>
         </div>
       </a>
 
       <!-- 2. HR Admin Panel -->
-      <a href="/hr-admin" class="portal-card group relative bg-navy-850/90 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between hover:border-emerald-500/50">
+      <a href="/hr-admin" class="portal-card group relative bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-emerald-400 shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-2xl group-hover:scale-110 transition">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 text-2xl group-hover:scale-110 transition">
               👥
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-              HR & Personnel
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+              HR &amp; Personnel
             </span>
           </div>
-          <h2 class="text-xl font-display font-bold text-white group-hover:text-emerald-300 transition">HR Admin Panel</h2>
+          <h2 class="text-xl font-display font-bold text-[#202B75] group-hover:text-emerald-600 transition">HR Admin Panel</h2>
           <p class="text-xs text-slate-400 font-mono mt-0.5">/hr-admin</p>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+          <p class="text-sm text-slate-600 mt-3 leading-relaxed">
             Workforce recruitment and lifecycle operations. Handle candidate KYC, document validation, digital ID generation, and PF/ESI compliance.
           </p>
-          <ul class="mt-4 space-y-1.5 text-xs text-slate-300">
+          <ul class="mt-4 space-y-1.5 text-xs text-slate-600">
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> Staff Onboarding & KYC
+              <span class="text-emerald-600 font-bold">✓</span> Staff Onboarding &amp; KYC
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> ID Card Digital Generation
+              <span class="text-emerald-600 font-bold">✓</span> ID Card Digital Generation
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> Biometric Attendance & Payroll
+              <span class="text-emerald-600 font-bold">✓</span> Biometric Attendance &amp; Payroll
             </li>
           </ul>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-semibold text-emerald-400 group-hover:translate-x-1 transition">
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-emerald-600 group-hover:translate-x-1 transition">
           <span>Launch HR Admin</span>
           <span>→</span>
         </div>
       </a>
 
       <!-- 3. Operations Admin Panel -->
-      <a href="/ops-admin" class="portal-card group relative bg-navy-850/90 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between hover:border-amber-500/50">
+      <a href="/ops-admin" class="portal-card group relative bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-amber-400 shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-2xl group-hover:scale-110 transition">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 text-2xl group-hover:scale-110 transition">
               📍
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700">
               Operations
             </span>
           </div>
-          <h2 class="text-xl font-display font-bold text-white group-hover:text-amber-300 transition">Operations Admin</h2>
+          <h2 class="text-xl font-display font-bold text-[#202B75] group-hover:text-amber-600 transition">Operations Admin</h2>
           <p class="text-xs text-slate-400 font-mono mt-0.5">/ops-admin</p>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+          <p class="text-sm text-slate-600 mt-3 leading-relaxed">
             Frontline deployment and site control center. Manage client geofencing, temporary visit locations, night patrolling dispatch, and guard allocations.
           </p>
-          <ul class="mt-4 space-y-1.5 text-xs text-slate-300">
+          <ul class="mt-4 space-y-1.5 text-xs text-slate-600">
             <li class="flex items-center gap-2">
-              <span class="text-amber-400 font-bold">✓</span> Dynamic Geofencing & Site Maps
+              <span class="text-amber-600 font-bold">✓</span> Dynamic Geofencing &amp; Site Maps
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-amber-400 font-bold">✓</span> Night Patrol Route Dispatch
+              <span class="text-amber-600 font-bold">✓</span> Night Patrol Route Dispatch
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-amber-400 font-bold">✓</span> Field Officer Client Visits
+              <span class="text-amber-600 font-bold">✓</span> Field Officer Client Visits
             </li>
           </ul>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-semibold text-amber-400 group-hover:translate-x-1 transition">
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-amber-600 group-hover:translate-x-1 transition">
           <span>Launch Ops Admin</span>
           <span>→</span>
         </div>
       </a>
 
       <!-- 4. Client Inspection Portal -->
-      <a href="/client-portal" class="portal-card group relative bg-navy-850/90 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between hover:border-purple-500/50">
+      <a href="/client-portal" class="portal-card group relative bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-purple-400 shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-2xl group-hover:scale-110 transition">
+            <div class="w-12 h-12 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 text-2xl group-hover:scale-110 transition">
               🏢
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-700">
               Enterprise Client
             </span>
           </div>
-          <h2 class="text-xl font-display font-bold text-white group-hover:text-purple-300 transition">Client Portal</h2>
+          <h2 class="text-xl font-display font-bold text-[#202B75] group-hover:text-purple-600 transition">Client Portal</h2>
           <p class="text-xs text-slate-400 font-mono mt-0.5">/client-portal</p>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+          <p class="text-sm text-slate-600 mt-3 leading-relaxed">
             Client executive reporting suite. Transparent on-site staff presence, daily work reports (DWR), muster roll-call audits, and incident ticket tracking.
           </p>
-          <ul class="mt-4 space-y-1.5 text-xs text-slate-300">
+          <ul class="mt-4 space-y-1.5 text-xs text-slate-600">
             <li class="flex items-center gap-2">
-              <span class="text-purple-400 font-bold">✓</span> Real-Time Deployment Roll-Call
+              <span class="text-purple-600 font-bold">✓</span> Real-Time Deployment Roll-Call
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-purple-400 font-bold">✓</span> Site Incident Logs & Photos
+              <span class="text-purple-600 font-bold">✓</span> Site Incident Logs &amp; Photos
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-purple-400 font-bold">✓</span> Monthly SLA & Attendance Records
+              <span class="text-purple-600 font-bold">✓</span> Monthly SLA &amp; Attendance Records
             </li>
           </ul>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-semibold text-purple-400 group-hover:translate-x-1 transition">
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-purple-600 group-hover:translate-x-1 transition">
           <span>Launch Client Portal</span>
           <span>→</span>
         </div>
       </a>
 
       <!-- 5. Field Officer Mobile App -->
-      <a href="/field-officer" class="portal-card group relative bg-navy-850/90 border border-slate-700/60 rounded-2xl p-6 flex flex-col justify-between hover:border-cyan-400/50 md:col-span-2 lg:col-span-1">
+      <a href="/field-officer" class="portal-card group relative bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between hover:border-cyan-400 md:col-span-2 lg:col-span-1 shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-4">
-            <div class="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 text-2xl group-hover:scale-110 transition">
+            <div class="w-12 h-12 rounded-xl bg-cyan-50 border border-cyan-100 flex items-center justify-center text-cyan-600 text-2xl group-hover:scale-110 transition">
               📱
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700">
               Field Staff
             </span>
           </div>
-          <h2 class="text-xl font-display font-bold text-white group-hover:text-cyan-300 transition">Field Officer App</h2>
+          <h2 class="text-xl font-display font-bold text-[#202B75] group-hover:text-cyan-600 transition">Field Officer App</h2>
           <p class="text-xs text-slate-400 font-mono mt-0.5">/field-officer</p>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+          <p class="text-sm text-slate-600 mt-3 leading-relaxed">
             Mobile-optimized inspection console for Field Officers. Conduct on-site staff roll-call, verify presence, log night patrol checkpoints, and upload photo proof.
           </p>
-          <ul class="mt-4 space-y-1.5 text-xs text-slate-300">
+          <ul class="mt-4 space-y-1.5 text-xs text-slate-600">
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> Client Roll-Call Audits
+              <span class="text-cyan-600 font-bold">✓</span> Client Roll-Call Audits
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> Night Patrol Photo Logging
+              <span class="text-cyan-600 font-bold">✓</span> Night Patrol Photo Logging
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-cyan-400 font-bold">✓</span> Offline Sync & Geofence Guard
+              <span class="text-cyan-600 font-bold">✓</span> Offline Sync &amp; Geofence Guard
             </li>
           </ul>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-semibold text-cyan-400 group-hover:translate-x-1 transition">
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-cyan-600 group-hover:translate-x-1 transition">
           <span>Launch Field Officer App</span>
           <span>→</span>
         </div>
@@ -317,21 +313,21 @@
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-slate-800 bg-navy-900/80 py-5 text-center text-xs text-slate-400">
+  <footer class="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
       <div>
-        © 2026 Silver Star Facility Management Pvt. Ltd. All rights reserved.
+        © 2026 Silver Star Facility Management Pvt. Ltd. · Since 2012. All rights reserved.
       </div>
-      <div class="flex items-center gap-4 text-slate-400">
-        <a href="/super-admin" class="hover:text-cyan-400 transition">Super Admin</a>
+      <div class="flex items-center gap-4 text-slate-500">
+        <a href="/super-admin" class="hover:text-[#202B75] transition">Super Admin</a>
         <span>•</span>
-        <a href="/hr-admin" class="hover:text-emerald-400 transition">HR Admin</a>
+        <a href="/hr-admin" class="hover:text-emerald-600 transition">HR Admin</a>
         <span>•</span>
-        <a href="/ops-admin" class="hover:text-amber-400 transition">Ops Admin</a>
+        <a href="/ops-admin" class="hover:text-amber-600 transition">Ops Admin</a>
         <span>•</span>
-        <a href="/client-portal" class="hover:text-purple-400 transition">Client</a>
+        <a href="/client-portal" class="hover:text-purple-600 transition">Client</a>
         <span>•</span>
-        <a href="/field-officer" class="hover:text-cyan-400 transition">Field App</a>
+        <a href="/field-officer" class="hover:text-cyan-600 transition">Field App</a>
       </div>
     </div>
   </footer>

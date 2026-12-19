@@ -251,25 +251,14 @@ export default function EmployeeVerificationPage() {
       <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80 my-4 animate-in fade-in zoom-in-95 duration-200">
         
         {/* Top Corporate Branding Bar */}
-        <div className="bg-gradient-to-r from-[#1A2B79] via-[#152362] to-[#0D153B] px-6 py-5 text-white flex items-center justify-between border-b border-white/10">
+        <div className="bg-white px-6 py-4 text-[#202B75] flex items-center justify-between border-b border-slate-200">
           <div className="flex items-center gap-3">
-            {/* Official Enhanced Silver Star Logo Emblem */}
-            <div className="w-10 h-10 relative flex-shrink-0 bg-white p-1 rounded-xl shadow-sm overflow-hidden">
-              <img src="/silverstar-icon-512.png" alt="Silver Star Emblem" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h1 className="text-base font-black tracking-wide font-serif text-white">
-                Silver Star
-              </h1>
-              <p className="text-[10px] text-cyan-200 font-medium tracking-wider uppercase">
-                Facility Management Pvt. Ltd.
-              </p>
-            </div>
+            <img src="/silverstar-logo-since2012.png" alt="Silver Star — Your True Business Partners · Since 2012" className="h-14 w-auto max-w-[65vw] object-contain" />
           </div>
 
           <div className="text-right">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
               PSARA COMPLIANT
             </span>
           </div>

@@ -78,11 +78,11 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-3 group">
             <img
-              src="/silverstar-logo.png"
-              alt="Silver Star Facility Management"
-              className="h-10 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105 duration-200"
+              src="/silverstar-logo-since2012.png"
+              alt="Silver Star — Your True Business Partners · Since 2012"
+              className="h-14 sm:h-16 w-auto max-w-[70vw] object-contain transition-transform group-hover:scale-105 duration-200"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/silverstar-icon-512.png';
+                (e.target as HTMLImageElement).src = '/silverstar-logo-white-bg.png';
               }}
             />
           </Link>

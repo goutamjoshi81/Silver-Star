@@ -213,46 +213,36 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-4 font-sans select-none antialiased">
-      {/* Decorative Brand Glow */}
-      <div className="fixed inset-0 pointer-events-none opacity-20">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-80 h-80 bg-gradient-to-b from-[#26BCEE] to-[#1A2B79] blur-3xl rounded-full" />
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-3 sm:p-4 font-sans select-none antialiased">
+      {/* Subtle Brand Accent */}
+      <div className="fixed inset-0 pointer-events-none opacity-30">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-80 h-80 bg-gradient-to-b from-[#26BCEE]/25 to-[#202B75]/10 blur-3xl rounded-full" />
       </div>
 
-      <div className="relative w-full max-w-[390px] bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 my-auto">
-        {/* Top Corporate Brand Header */}
-        <div className="bg-gradient-to-r from-[#1A2B79] via-[#162363] to-[#0E163D] px-6 pt-7 pb-6 text-center text-white relative">
+      <div className="relative w-full max-w-[400px] bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 my-auto">
+        {/* Top White Corporate Brand Header */}
+        <div className="bg-white px-5 pt-11 pb-6 text-center text-[#202B75] relative border-b border-slate-200">
           <button
             type="button"
             onClick={() => window.location.reload()}
-            style={{ color: '#FFFFFF' }}
-            className="absolute top-3.5 left-3.5 opacity-90 hover:opacity-100 px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+            className="absolute top-3 left-3.5 text-[#202B75] hover:bg-slate-100 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
             title="Refresh Application"
           >
             <RefreshCw size={12} />
             <span>Refresh</span>
           </button>
-          <div className="mx-auto mb-3 flex items-center justify-center max-w-[240px]">
+          <div className="mx-auto mb-2.5 flex items-center justify-center w-full max-w-[310px]">
             <img
-              src="/silverstar-logo-white-text.png"
-              alt="Silver Star — Your True Business Partners"
-              className="h-14 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
+              src="/silverstar-logo-since2012.png"
+              alt="Silver Star — Your True Business Partners · Since 2012"
+              className="w-full h-auto max-h-28 object-contain"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/silverstar-icon-light.png';
+                (e.target as HTMLImageElement).src = '/silverstar-logo-white-bg.png';
               }}
             />
           </div>
-          <h1
-            style={{ color: '#FFFFFF', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}
-            className="text-lg font-black tracking-wide"
-          >
-            Silver Star One
-          </h1>
-          <p
-            style={{ color: '#38BDF8', textShadow: '0 1px 4px rgba(0,0,0,0.4)' }}
-            className="text-[11px] font-semibold tracking-wide"
-          >
-            Unified Mobile Workforce & Client Platform
+          <p className="text-[11px] font-bold tracking-wide text-[#0284c7]">
+            Unified Mobile Workforce &amp; Client Platform
           </p>
 
           {/* 3rd-Party Diagnostics Trigger in header */}
@@ -260,8 +250,7 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
             <button
               type="button"
               onClick={onOpenIntegrations}
-              style={{ color: '#FFFFFF' }}
-              className="absolute top-3.5 right-3.5 opacity-80 hover:opacity-100 p-1.5 rounded-lg hover:bg-white/10 transition-colors text-[10px] flex items-center gap-1 font-bold"
+              className="absolute top-3 right-3.5 text-slate-600 hover:text-[#202B75] p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold"
               title="View 3rd-party API & service keys"
             >
               <Key size={13} />
@@ -271,7 +260,7 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
         </div>
 
         {/* 3-in-1 Persona Switcher */}
-        <div className="bg-slate-100 p-1.5 mx-4 -mt-3 rounded-2xl shadow-md border border-slate-200/80 grid grid-cols-3 gap-1 relative z-10 text-[11px] font-bold">
+        <div className="bg-slate-100 p-1.5 mx-4 mt-3 rounded-2xl shadow-xs border border-slate-200/80 grid grid-cols-3 gap-1 relative z-10 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => handleTabChange('field')}

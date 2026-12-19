@@ -54,20 +54,20 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
         <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-30 lg:hidden" onClick={() => setMobileOpen(false)} />
       )}
 
-      <aside className={`fixed lg:static inset-y-0 left-0 z-40 ${collapsed ? 'w-[68px]' : 'w-60'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} bg-[#202B75] flex flex-col transition-all duration-200 border-r border-white/10 shadow-xl lg:shadow-none`}>
-        <div className="flex items-center justify-center px-3 py-2.5 border-b border-white/10 h-16 flex-shrink-0">
+      <aside className={`fixed lg:static inset-y-0 left-0 z-40 ${collapsed ? 'w-[72px]' : 'w-64'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} bg-white flex flex-col transition-all duration-200 border-r border-slate-200 shadow-xl lg:shadow-none`}>
+        <div className="flex items-center justify-center px-3 py-3 border-b border-slate-200 bg-white min-h-[78px] flex-shrink-0">
           {collapsed ? (
             <img
-              src="/silverstar-icon-light.png"
+              src="/silverstar-icon-1024.png"
               alt="Silver Star"
-              className="h-9 w-9 object-contain mx-auto drop-shadow-[0_2px_6px_rgba(0,0,0,0.4)]"
+              className="h-11 w-11 object-contain mx-auto"
             />
           ) : (
             <div className="w-full flex items-center justify-center overflow-hidden">
               <img
-                src="/silverstar-logo-white-text.png"
-                alt="Silver Star — Your True Business Partners"
-                className="h-10 w-auto object-contain max-w-[196px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.4)]"
+                src="/silverstar-logo-since2012.png"
+                alt="Silver Star — Your True Business Partners · Since 2012"
+                className="w-full max-w-[218px] h-auto object-contain"
               />
             </div>
           )}
@@ -77,7 +77,7 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
           {navGroups.map(group => (
             <div key={group.title} className="space-y-0.5">
               {!collapsed && (
-                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {group.title}
                 </div>
               )}
@@ -88,10 +88,10 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
                     key={path}
                     to={path}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${active ? 'bg-[#26BCEE] text-white shadow-sm' : 'text-white/75 hover:text-white hover:bg-white/10'}`}
+                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${active ? 'bg-[#202B75] text-white shadow-sm' : 'text-slate-600 hover:text-[#202B75] hover:bg-slate-100'}`}
                     title={collapsed ? label : undefined}
                   >
-                    <Icon size={17} className="flex-shrink-0" />
+                    <Icon size={17} className={`flex-shrink-0 ${active ? 'text-[#26BCEE]' : ''}`} />
                     {!collapsed && <span className="truncate">{label}</span>}
                   </Link>
                 )
@@ -100,8 +100,8 @@ export default function Layout({ children, onLogout }: { children: ReactNode; on
           ))}
         </nav>
 
-        <div className="p-2 border-t border-white/10">
-          <button onClick={() => setCollapsed(!collapsed)} className="w-full flex items-center justify-center gap-2 text-white/65 hover:text-white py-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer">
+        <div className="p-2 border-t border-slate-200 bg-white">
+          <button onClick={() => setCollapsed(!collapsed)} className="w-full flex items-center justify-center gap-2 text-slate-500 hover:text-[#202B75] py-2 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer">
             {collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /><span className="text-xs font-medium">Collapse Sidebar</span></>}
           </button>
         </div>

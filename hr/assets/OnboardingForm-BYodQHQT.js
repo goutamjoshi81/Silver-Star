@@ -1,0 +1,1 @@
+import{c as e,t}from"./vendor-react-DW--LXY7.js";import{t as n}from"./OnboardingWizard-jxQi0ftB.js";var r=t();function i(){let t=e();return(0,r.jsx)(`div`,{className:`py-4`,children:(0,r.jsx)(n,{onClose:()=>t(`/onboarding`),onSuccess:()=>t(`/onboarding`)})})}export{i as default};

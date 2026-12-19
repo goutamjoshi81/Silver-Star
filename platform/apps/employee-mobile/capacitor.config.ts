@@ -4,13 +4,13 @@ const config: CapacitorConfig = {
   appId: 'net.silverstarindia.app',
   appName: 'Silver Star',
   webDir: 'dist',
-  backgroundColor: '#030712',
+  backgroundColor: '#ffffff',
   server: {
     androidScheme: 'http',
     cleartext: true,
   },
   ios: {
-    backgroundColor: '#030712',
+    backgroundColor: '#ffffff',
     contentInset: 'never',
     scrollEnabled: false,
   },

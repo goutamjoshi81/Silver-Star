@@ -214,9 +214,9 @@ export default function SilverStarIDCard({
               {/* Official Enhanced Silver Star Logo */}
               <div className="flex items-center">
                 <img
-                  src="/silverstar-logo.png"
-                  alt="Silver Star"
-                  className="h-8 w-auto object-contain max-w-[190px]"
+                  src="/silverstar-logo-since2012.png"
+                  alt="Silver Star — Since 2012"
+                  className="h-11 w-auto object-contain max-w-[220px]"
                 />
               </div>
 

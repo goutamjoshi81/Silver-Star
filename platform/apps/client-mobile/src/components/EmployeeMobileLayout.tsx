@@ -68,33 +68,35 @@ export default function EmployeeMobileLayout({
         }`}
       >
         {/* Desktop Mockup Status Bar Only */}
-        <div className="hidden md:flex h-9 bg-[#1A2B79] text-white items-center justify-between px-5 pt-1 text-[11px] font-medium flex-shrink-0 z-20">
+        <div className="hidden md:flex h-9 bg-white text-[#202B75] border-b border-slate-100 items-center justify-between px-5 pt-1 text-[11px] font-medium flex-shrink-0 z-20">
           <span className="font-bold tracking-wide">09:41</span>
           {/* Dynamic Island / Camera Pill */}
           <div className="w-20 h-4 bg-slate-900 rounded-full mx-auto" />
-          <div className="flex items-center gap-1.5 text-white/90">
+          <div className="flex items-center gap-1.5 text-slate-700">
             <Signal size={12} />
             <Wifi size={12} />
-            <Battery size={14} className="text-emerald-400" />
+            <Battery size={14} className="text-emerald-600" />
           </div>
         </div>
 
         {/* Sticky Top App Header */}
-        <div className="bg-[#1A2B79] px-3.5 pt-[max(env(safe-area-inset-top),10px)] pb-2.5 md:py-3 text-white flex items-center justify-between gap-2 shadow-md flex-shrink-0 z-40 sticky top-0">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 flex items-center justify-center flex-shrink-0">
-              <img src="/silverstar-icon-light.png" alt="Silver Star" className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-xs font-black tracking-wide font-serif leading-none truncate">Silver Star</h1>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-cyan-400/20 text-cyan-200 border border-cyan-400/30 uppercase shrink-0">
-                  {persona === 'field' && 'Staff'}
-                  {persona === 'operations' && 'Ops'}
-                  {persona === 'client' && 'Client'}
-                </span>
-              </div>
-              <p className="text-[10px] text-cyan-200/80 truncate mt-0.5">
+        <div className="bg-white px-3 pt-[max(env(safe-area-inset-top),8px)] pb-2 md:py-2.5 text-[#202B75] flex items-center justify-between gap-2 border-b border-slate-200 shadow-xs flex-shrink-0 z-40 sticky top-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <img
+              src="/silverstar-logo-since2012.png"
+              alt="Silver Star — Your True Business Partners · Since 2012"
+              className="h-12 sm:h-14 w-auto max-w-[178px] object-contain shrink-0"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/silverstar-icon-1024.png';
+              }}
+            />
+            <div className="min-w-0 flex-1 hidden min-[390px]:block border-l border-slate-200 pl-2">
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-[#0284c7] border border-sky-200 uppercase inline-block leading-none">
+                {persona === 'field' && 'Staff'}
+                {persona === 'operations' && 'Ops'}
+                {persona === 'client' && 'Client'}
+              </span>
+              <p className="text-[10px] text-slate-500 font-semibold truncate mt-0.5">
                 {currentUser?.name || COMPANY.shortName}
               </p>
             </div>
@@ -105,10 +107,10 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={onRefresh}
-                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#26BCEE] hover:bg-cyan-400 text-[#0E163D] rounded-xl transition-colors cursor-pointer text-[11px] font-black shadow-sm"
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#202B75] hover:bg-[#16205a] text-white rounded-xl transition-colors cursor-pointer text-[11px] font-bold shadow-xs"
                 title="Refresh Screen Data"
               >
-                <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
+                <RefreshCw size={13} className={isRefreshing ? 'animate-spin text-[#26BCEE]' : 'text-[#26BCEE]'} />
                 <span>Refresh</span>
               </button>
             )}
@@ -118,7 +120,7 @@ export default function EmployeeMobileLayout({
               <button
                 type="button"
                 onClick={onOpenIntegrations}
-                className="p-1.5 bg-white/10 hover:bg-white/20 text-cyan-300 rounded-xl transition-colors"
+                className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#202B75] rounded-xl transition-colors border border-slate-200"
                 title="View 3rd-party API integrations (Google Maps, Firebase, S3)"
               >
                 <Key size={14} />
@@ -127,7 +129,7 @@ export default function EmployeeMobileLayout({
 
             <button
               onClick={onLogout}
-              className="p-1.5 bg-white/10 hover:bg-rose-600/80 text-white rounded-xl transition-colors"
+              className="p-1.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 rounded-xl transition-colors border border-slate-200"
               title="Sign Out"
             >
               <LogOut size={14} />
