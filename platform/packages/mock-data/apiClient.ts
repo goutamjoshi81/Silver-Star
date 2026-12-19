@@ -592,5 +592,11 @@ export const api = {
     request<{ success: boolean; message: string }>(`/employees/${encodeURIComponent(employeeId)}/revoke-field-officer`, {
       method: 'POST',
     }),
+
+  // Reverse Geocoding (Lat/Lng -> Human-readable address via Google Maps if key set, else OSM Nominatim)
+  reverseGeocode: (lat: number, lng: number) =>
+    request<{ address: string | null; shortAddress?: string | null; displayName?: string | null; source?: string }>(
+      `/geocode/reverse?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`
+    ),
 };
 

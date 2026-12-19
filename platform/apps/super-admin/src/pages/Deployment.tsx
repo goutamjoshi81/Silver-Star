@@ -1432,6 +1432,23 @@ export default function Deployment() {
                               </div>
                             </div>
 
+                            {/* Live GPS Coordinates */}
+                            {(proof.latitude || proof.longitude) && (
+                              <div className="flex items-center justify-between gap-2 text-[11px] bg-blue-50/70 px-2.5 py-1.5 rounded-lg border border-blue-100 text-[#202B75]">
+                                <span className="font-mono font-semibold truncate">
+                                  GPS: {Number(proof.latitude).toFixed(5)}, {Number(proof.longitude).toFixed(5)}
+                                </span>
+                                <a
+                                  href={`https://maps.google.com/?q=${proof.latitude},${proof.longitude}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10px] font-bold text-[#0284c7] hover:underline shrink-0"
+                                >
+                                  View Map ↗
+                                </a>
+                              </div>
+                            )}
+
                             {/* Officer Notes */}
                             {proof.notes && (
                               <p className="text-[11px] text-gray-600 italic bg-purple-50/40 p-2 rounded-md border border-purple-100">

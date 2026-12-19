@@ -19,6 +19,7 @@ import serviceRoutes from './routes/services.js';
 import teamRoutes from './routes/team.js';
 import websiteRoutes from './routes/website.js';
 import fieldOfficersRoutes from './routes/fieldOfficers.js';
+import geocodeRoutes from './routes/geocode.js';
 
 dotenv.config();
 
@@ -67,6 +68,7 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/team', teamRoutes);
 app.use('/api/website', websiteRoutes);
 app.use('/api/field-officers', fieldOfficersRoutes);
+app.use('/api/geocode', geocodeRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

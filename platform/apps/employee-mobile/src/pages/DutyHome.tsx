@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { api, COMPANY, SITES, PATROL_CHECKPOINTS } from '@mock/mockData';
 import {
+  captureGpsAndStampPhoto,
+  captureWithNativeCamera,
+  getLiveDeviceGps,
+  type StampedPhotoResult,
+} from '../utils/gpsPhotoStamp';
+import {
   Users, Moon, MapPin, ShieldCheck, Clock, AlertTriangle, CheckCircle2,
   Navigation, RefreshCw, XCircle, Camera, AlertOctagon, Phone, User,
   Check, Eye, ChevronRight, Upload, Sparkles, Compass, Shield, Building,
@@ -22,18 +28,20 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
   const [officerPunchToday, setOfficerPunchToday] = useState<any | null>(null);
   const [punchingOfficer, setPunchingOfficer] = useState<boolean>(false);
 
-  // GPS state
+  // GPS state (defaults to live device GPS)
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>({ lat: 12.845214, lng: 77.660168 });
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(8);
   const [distanceMeters, setDistanceMeters] = useState<number>(14);
   const [isInside, setIsInside] = useState<boolean>(true);
-  const [gpsSimMode, setGpsSimMode] = useState<'inside' | 'outside' | 'device'>('inside');
+  const [gpsSimMode, setGpsSimMode] = useState<'inside' | 'outside' | 'device'>('device');
 
   // Roll-Call & Muster State for Active Assigned Client
   const [deployedStaff, setDeployedStaff] = useState<any[]>([]);
   const [musterShift, setMusterShift] = useState<string>('Morning Shift (06:00 - 14:00)');
   const [musterNotes, setMusterNotes] = useState<string>('Turnout inspection completed. Guards & housekeepers alert and in full uniform.');
   const [musterPhoto, setMusterPhoto] = useState<string | null>(null);
+  const [musterPhotoMeta, setMusterPhotoMeta] = useState<StampedPhotoResult | null>(null);
+  const [stampingMuster, setStampingMuster] = useState<boolean>(false);
   const [submittingMuster, setSubmittingMuster] = useState<boolean>(false);
   const [musterSuccessModal, setMusterSuccessModal] = useState<any | null>(null);
   const musterPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -43,6 +51,8 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
   const [patrolStatus, setPatrolStatus] = useState<string>('All Secure');
   const [patrolNotes, setPatrolNotes] = useState<string>('Perimeter fencing intact, floodlights active, emergency gates secured.');
   const [patrolPhoto, setPatrolPhoto] = useState<string | null>(null);
+  const [patrolPhotoMeta, setPatrolPhotoMeta] = useState<StampedPhotoResult | null>(null);
+  const [stampingPatrol, setStampingPatrol] = useState<boolean>(false);
   const [submittingPatrol, setSubmittingPatrol] = useState<boolean>(false);
   const [patrolSuccessModal, setPatrolSuccessModal] = useState<any | null>(null);
   const patrolPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -165,21 +175,42 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
     const lng = Number(targetLocation.longitude) || 77.660168;
     const radius = Number(targetLocation.geofenceRadius) || 150;
 
-    if (gpsSimMode === 'device' && typeof navigator !== 'undefined' && navigator.geolocation) {
-      const watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          const userLat = pos.coords.latitude;
-          const userLng = pos.coords.longitude;
-          setUserCoords({ lat: userLat, lng: userLng });
-          setGpsAccuracy(Math.round(pos.coords.accuracy));
-          const dist = calculateDistanceMeters(userLat, userLng, lat, lng);
-          setDistanceMeters(Math.round(dist));
-          setIsInside(dist <= radius);
-        },
-        () => setGpsSimMode('inside'),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-      );
-      return () => navigator.geolocation.clearWatch(watchId);
+    if (gpsSimMode === 'device') {
+      let active = true;
+      getLiveDeviceGps({ lat, lng }).then((reading) => {
+        if (!active) return;
+        setUserCoords({ lat: reading.latitude, lng: reading.longitude });
+        setGpsAccuracy(reading.accuracy);
+        const dist = calculateDistanceMeters(reading.latitude, reading.longitude, lat, lng);
+        setDistanceMeters(Math.round(dist));
+        setIsInside(dist <= radius);
+      });
+
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        const watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (!active) return;
+            const userLat = pos.coords.latitude;
+            const userLng = pos.coords.longitude;
+            setUserCoords({ lat: userLat, lng: userLng });
+            setGpsAccuracy(Math.round(pos.coords.accuracy));
+            const dist = calculateDistanceMeters(userLat, userLng, lat, lng);
+            setDistanceMeters(Math.round(dist));
+            setIsInside(dist <= radius);
+          },
+          () => {
+            // Keep initial fallback/device reading cleanly without crashing
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+        );
+        return () => {
+          active = false;
+          navigator.geolocation.clearWatch(watchId);
+        };
+      }
+      return () => {
+        active = false;
+      };
     } else if (gpsSimMode === 'inside') {
       setUserCoords({ lat: lat + 0.0001, lng: lng + 0.0001 });
       setDistanceMeters(14);
@@ -215,28 +246,84 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
     setDeployedStaff(prev => prev.map(s => ({ ...s, status: 'Present' })));
   };
 
-  const handleFileCapture = (e: React.ChangeEvent<HTMLInputElement>, setter: (url: string) => void) => {
+  const stampAndSetPhoto = async (
+    source: File | string,
+    mode: 'muster' | 'patrol'
+  ) => {
+    const isMuster = mode === 'muster';
+    if (isMuster) setStampingMuster(true);
+    else setStampingPatrol(true);
+
+    try {
+      const target = isMuster ? activeClientSite : activePatrol;
+      const stamped = await captureGpsAndStampPhoto(source, {
+        officerName: emp?.name || currentUser?.name || 'Field Officer',
+        officerCode: emp?.employeeCode || currentUser?.employeeCode || '',
+        siteName: target?.name || target?.locationName || targetLocation.name,
+        fallbackLat: userCoords?.lat || Number(target?.latitude) || 12.845214,
+        fallbackLng: userCoords?.lng || Number(target?.longitude) || 77.660168,
+        fallbackAddress: target?.address || target?.locationName,
+        photoLabel: isMuster
+          ? 'SILVER STAR · STAFF ROLL-CALL GPS PROOF'
+          : 'SILVER STAR · NIGHT PATROL GPS PROOF',
+      });
+
+      setUserCoords({ lat: stamped.latitude, lng: stamped.longitude });
+      setGpsAccuracy(stamped.accuracy);
+
+      if (isMuster) {
+        setMusterPhoto(stamped.stampedDataUrl);
+        setMusterPhotoMeta(stamped);
+      } else {
+        setPatrolPhoto(stamped.stampedDataUrl);
+        setPatrolPhotoMeta(stamped);
+      }
+    } catch (err: any) {
+      alert(`Could not process GPS photo: ${err?.message || 'Try again'}`);
+    } finally {
+      if (isMuster) setStampingMuster(false);
+      else setStampingPatrol(false);
+    }
+  };
+
+  const handleFileCapture = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    mode: 'muster' | 'patrol'
+  ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setter(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    await stampAndSetPhoto(file, mode);
+  };
+
+  const handleTriggerCamera = async (mode: 'muster' | 'patrol') => {
+    const camRes = await captureWithNativeCamera();
+    if (camRes.status === 'ok') {
+      await stampAndSetPhoto(camRes.dataUrl, mode);
+    } else if (camRes.status === 'unavailable') {
+      if (mode === 'muster') musterPhotoInputRef.current?.click();
+      else patrolPhotoInputRef.current?.click();
+    }
   };
 
   // Submit Field Muster Roll-Call
   const handleSubmitMuster = async () => {
     if (!activeClientSite) return;
     if (!musterPhoto) {
-      alert('Photo Evidence Required: Please snap or upload a group photo of the deployed security/housekeeping staff at the site.');
-      musterPhotoInputRef.current?.click();
+      alert('Photo Evidence Required: Please snap a photo of the deployed staff at the site.');
+      await handleTriggerCamera('muster');
       return;
     }
 
     setSubmittingMuster(true);
     try {
       const officerId = emp?.id || emp?.employeeId || 'SS-10001';
+      const capLat = musterPhotoMeta?.latitude ?? userCoords?.lat ?? activeClientSite.latitude;
+      const capLng = musterPhotoMeta?.longitude ?? userCoords?.lng ?? activeClientSite.longitude;
+      const gpsLocationSummary = musterPhotoMeta
+        ? ` [GPS: ${Number(capLat).toFixed(5)}, ${Number(capLng).toFixed(5)} · ${musterPhotoMeta.address} · ${musterPhotoMeta.timestampText}]`
+        : '';
+
       const payload = {
         officerId,
         siteId: activeClientSite.id,
@@ -247,9 +334,9 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
           notes: s.status === 'Absent' ? 'Marked absent by field inspection officer' : undefined,
         })),
         musterPhotoUrl: musterPhoto,
-        latitude: userCoords?.lat || activeClientSite.latitude,
-        longitude: userCoords?.lng || activeClientSite.longitude,
-        notes: musterNotes,
+        latitude: capLat,
+        longitude: capLng,
+        notes: `${musterNotes}${gpsLocationSummary}`.trim(),
       };
 
       const res = await api.submitFieldMuster(payload);
@@ -264,12 +351,13 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
         totalSanctioned: res.totalSanctioned ?? deployedStaff.length,
         isGeofenceVerified: res.isGeofenceVerified ?? isInside,
         distanceMeters: res.distanceMeters ?? distanceMeters,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        time: musterPhotoMeta?.timestampText || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
 
       // Update local status
       setAssignedClients(prev => prev.map((s, idx) => idx === selectedSiteIndex ? { ...s, todayAuditCompleted: true } : s));
       setMusterPhoto(null);
+      setMusterPhotoMeta(null);
     } catch (err: any) {
       alert(`Muster submission: ${err.message}`);
     } finally {
@@ -282,23 +370,29 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
     if (!activePatrol) return;
     if (!patrolPhoto) {
       alert('Photo Evidence Required: Please snap a clear photo of the inspection checkpoint or security gate.');
-      patrolPhotoInputRef.current?.click();
+      await handleTriggerCamera('patrol');
       return;
     }
 
     setSubmittingPatrol(true);
     try {
       const officerId = emp?.id || emp?.employeeId || 'SS-10001';
+      const capLat = patrolPhotoMeta?.latitude ?? userCoords?.lat ?? activePatrol.latitude;
+      const capLng = patrolPhotoMeta?.longitude ?? userCoords?.lng ?? activePatrol.longitude;
+      const gpsLocationSummary = patrolPhotoMeta
+        ? ` [GPS: ${Number(capLat).toFixed(5)}, ${Number(capLng).toFixed(5)} · ${patrolPhotoMeta.address} · ${patrolPhotoMeta.timestampText}]`
+        : '';
+
       const payload = {
         officerId,
         siteId: activePatrol.siteId || undefined,
         checkpointName: activePatrol.checkpointName,
         patrolShift: activePatrol.shift,
         status: patrolStatus,
-        latitude: userCoords?.lat || activePatrol.latitude,
-        longitude: userCoords?.lng || activePatrol.longitude,
+        latitude: capLat,
+        longitude: capLng,
         photoUrl: patrolPhoto,
-        notes: patrolNotes,
+        notes: `${patrolNotes}${gpsLocationSummary}`.trim(),
       };
 
       const res = await api.submitPatrolLog(payload);
@@ -309,12 +403,13 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
         status: patrolStatus,
         isGeofenceVerified: res.isGeofenceVerified ?? isInside,
         distanceMeters: res.distanceMeters ?? distanceMeters,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        time: patrolPhotoMeta?.timestampText || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
 
       // Update status of assignment
       setAssignedPatrols(prev => prev.map((p, idx) => idx === selectedPatrolIndex ? { ...p, status: 'Completed' } : p));
       setPatrolPhoto(null);
+      setPatrolPhotoMeta(null);
     } catch (err: any) {
       alert(`Patrol submission: ${err.message}`);
     } finally {
@@ -607,42 +702,61 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
             {/* Turnout Photo Evidence Capture */}
             <div className="pt-2 border-t border-gray-100 space-y-2">
               <label className="block text-xs font-bold text-gray-800">
-                Staff Turnout Photo Evidence *
+                Staff Turnout Photo Evidence (Live GPS + Time Stamped) *
               </label>
 
-              {musterPhoto ? (
-                <div className="relative rounded-2xl overflow-hidden border border-emerald-500 shadow-sm">
-                  <img src={musterPhoto} alt="Turnout" className="w-full h-36 object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setMusterPhoto(null)}
-                    className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-rose-600 transition-colors"
-                  >
-                    <XCircle size={16} />
-                  </button>
-                  <span className="absolute bottom-2 left-2 bg-emerald-600/90 text-white px-2 py-0.5 rounded-full text-[9px] font-bold">
-                    ✓ Photo Ready
-                  </span>
+              {stampingMuster ? (
+                <div className="w-full border-2 border-dashed border-[#26BCEE] bg-sky-50/70 rounded-2xl p-5 text-center flex flex-col items-center justify-center gap-1.5">
+                  <Loader2 size={22} className="animate-spin text-[#202B75]" />
+                  <span className="text-xs font-bold text-[#202B75]">Capturing Current GPS Location &amp; Timestamp...</span>
+                  <span className="text-[10px] text-slate-500">Stamping coordinates &amp; address onto photo</span>
+                </div>
+              ) : musterPhoto ? (
+                <div className="space-y-1.5">
+                  <div className="relative rounded-2xl overflow-hidden border border-emerald-500 shadow-sm bg-slate-900">
+                    <img src={musterPhoto} alt="GPS Stamped Turnout" className="w-full max-h-60 object-contain mx-auto" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMusterPhoto(null);
+                        setMusterPhotoMeta(null);
+                      }}
+                      className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-rose-600 transition-colors"
+                    >
+                      <XCircle size={16} />
+                    </button>
+                    <span className="absolute top-2 left-2 bg-emerald-600/95 text-white px-2 py-0.5 rounded-full text-[9px] font-bold">
+                      ✓ GPS &amp; Time Stamped
+                    </span>
+                  </div>
+                  {musterPhotoMeta && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-[10px] text-emerald-900 space-y-0.5">
+                      <p className="font-bold truncate">📍 {musterPhotoMeta.address}</p>
+                      <p className="font-mono text-emerald-700">
+                        GPS: {musterPhotoMeta.latitude.toFixed(5)}, {musterPhotoMeta.longitude.toFixed(5)} · {musterPhotoMeta.timestampText}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <button
                   type="button"
-                  onClick={() => musterPhotoInputRef.current?.click()}
+                  onClick={() => handleTriggerCamera('muster')}
                   className="w-full border-2 border-dashed border-gray-300 hover:border-[#1A2B79] bg-gray-50/50 hover:bg-blue-50/30 rounded-2xl p-4 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-1"
                 >
-                  <input
-                    ref={musterPhotoInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={e => handleFileCapture(e, setMusterPhoto)}
-                    className="hidden"
-                  />
                   <Camera size={22} className="text-[#1A2B79]" />
-                  <span className="text-xs font-bold text-[#1A2B79]">Snap Turnout / Group Photo</span>
-                  <span className="text-[10px] text-gray-400">Camera capture of deployed guards & housekeepers</span>
+                  <span className="text-xs font-bold text-[#1A2B79]">Snap Turnout / Group GPS Photo</span>
+                  <span className="text-[10px] text-gray-400">Auto-stamps live GPS location &amp; time on photo</span>
                 </button>
               )}
+              <input
+                ref={musterPhotoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={e => handleFileCapture(e, 'muster')}
+                className="hidden"
+              />
 
               {/* Submit Muster Roll-Call Button */}
               <button
@@ -761,42 +875,61 @@ export default function DutyHome({ currentUser, onNavigateTab }: DutyHomeProps) 
           {/* Patrol Photo Capture */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-gray-800">
-              Checkpoint Inspection Photo Proof *
+              Checkpoint Inspection Photo Proof (Live GPS + Time Stamped) *
             </label>
 
-            {patrolPhoto ? (
-              <div className="relative rounded-2xl overflow-hidden border border-emerald-500 shadow-sm">
-                <img src={patrolPhoto} alt="Patrol Proof" className="w-full h-36 object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setPatrolPhoto(null)}
-                  className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-rose-600 transition-colors"
-                >
-                  <XCircle size={16} />
-                </button>
-                <span className="absolute bottom-2 left-2 bg-emerald-600/90 text-white px-2 py-0.5 rounded-full text-[9px] font-bold">
-                  ✓ Photo Ready
-                </span>
+            {stampingPatrol ? (
+              <div className="w-full border-2 border-dashed border-indigo-400 bg-indigo-50/60 rounded-2xl p-5 text-center flex flex-col items-center justify-center gap-1.5">
+                <Loader2 size={22} className="animate-spin text-indigo-700" />
+                <span className="text-xs font-bold text-indigo-900">Capturing Current GPS Location &amp; Timestamp...</span>
+                <span className="text-[10px] text-indigo-600">Stamping coordinates &amp; address onto photo</span>
+              </div>
+            ) : patrolPhoto ? (
+              <div className="space-y-1.5">
+                <div className="relative rounded-2xl overflow-hidden border border-emerald-500 shadow-sm bg-slate-900">
+                  <img src={patrolPhoto} alt="GPS Stamped Patrol Proof" className="w-full max-h-60 object-contain mx-auto" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPatrolPhoto(null);
+                      setPatrolPhotoMeta(null);
+                    }}
+                    className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-rose-600 transition-colors"
+                  >
+                    <XCircle size={16} />
+                  </button>
+                  <span className="absolute top-2 left-2 bg-emerald-600/95 text-white px-2 py-0.5 rounded-full text-[9px] font-bold">
+                    ✓ GPS &amp; Time Stamped
+                  </span>
+                </div>
+                {patrolPhotoMeta && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-[10px] text-emerald-900 space-y-0.5">
+                    <p className="font-bold truncate">📍 {patrolPhotoMeta.address}</p>
+                    <p className="font-mono text-emerald-700">
+                      GPS: {patrolPhotoMeta.latitude.toFixed(5)}, {patrolPhotoMeta.longitude.toFixed(5)} · {patrolPhotoMeta.timestampText}
+                    </p>
+                  </div>
+                )}
               </div>
             ) : (
               <button
                 type="button"
-                onClick={() => patrolPhotoInputRef.current?.click()}
+                onClick={() => handleTriggerCamera('patrol')}
                 className="w-full border-2 border-dashed border-gray-300 hover:border-indigo-600 bg-gray-50/50 hover:bg-indigo-50/20 rounded-2xl p-4 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-1"
               >
-                <input
-                  ref={patrolPhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={e => handleFileCapture(e, setPatrolPhoto)}
-                  className="hidden"
-                />
                 <Camera size={22} className="text-indigo-600" />
-                <span className="text-xs font-bold text-indigo-900">Snap Checkpoint Verification Photo</span>
-                <span className="text-[10px] text-gray-400">Capture locks, gate barrier, or floodlight area</span>
+                <span className="text-xs font-bold text-indigo-900">Snap Checkpoint GPS Photo</span>
+                <span className="text-[10px] text-gray-400">Auto-stamps live GPS location &amp; time on photo</span>
               </button>
             )}
+            <input
+              ref={patrolPhotoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={e => handleFileCapture(e, 'patrol')}
+              className="hidden"
+            />
 
             {/* Notes input */}
             <div>

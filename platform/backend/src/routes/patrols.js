@@ -23,8 +23,12 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 router.get('/', async (req, res) => {
   try {
     const { siteId, officerId, date, status } = req.query;
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
     let sql = `
-      SELECT p.*, s.name as site_name, s.geofence_radius, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
+      SELECT p.id, p.officer_id, p.site_id, p.checkpoint_name, p.patrol_shift, p.status,
+             p.latitude, p.longitude, p.is_geofence_verified, p.distance_meters, p.notes, p.created_at,
+             CASE WHEN length(p.photo_url) > 10000 THEN ('/api/patrols/' || p.id || '/photo') ELSE p.photo_url END AS photo_url,
+             s.name as site_name, s.geofence_radius, c.name as client_name, e.name as officer_name, e.employee_code as officer_code
       FROM patrol_logs p
       LEFT JOIN sites s ON p.site_id = s.id
       LEFT JOIN clients c ON s.client_id = c.id
@@ -68,10 +72,33 @@ router.get('/', async (req, res) => {
       longitude: r.longitude,
       isGeofenceVerified: r.is_geofence_verified,
       distanceMeters: r.distance_meters,
-      photoUrl: r.photo_url,
+      photoUrl: typeof r.photo_url === 'string' && r.photo_url.startsWith('/api/') ? `${origin}${r.photo_url}` : r.photo_url,
       notes: r.notes,
       createdAt: r.created_at,
     })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET individual patrol log photo cleanly on demand
+router.get('/:id/photo', async (req, res) => {
+  try {
+    const { rows } = await query('SELECT photo_url FROM patrol_logs WHERE id = $1 LIMIT 1', [req.params.id]);
+    if (rows.length === 0 || !rows[0].photo_url) {
+      return res.status(404).json({ error: 'Photo not found' });
+    }
+    const raw = rows[0].photo_url;
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
+    if (match) {
+      res.set('Content-Type', match[1]);
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(Buffer.from(match[2], 'base64'));
+    }
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return res.redirect(raw);
+    }
+    return res.json({ photoUrl: raw });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

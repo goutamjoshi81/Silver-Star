@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Camera, X, Check, RefreshCw } from 'lucide-react';
+import { Camera, X, Check, RefreshCw, Loader2 } from 'lucide-react';
+import { captureGpsAndStampPhoto } from '../utils/gpsPhotoStamp';
 
 interface SelfieCaptureModalProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface SelfieCaptureModalProps {
 
 export default function SelfieCaptureModal({ isOpen, onClose, onCapture }: SelfieCaptureModalProps) {
   const [photo, setPhoto] = useState<string | null>(null);
+  const [stamping, setStamping] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -60,22 +62,34 @@ export default function SelfieCaptureModal({ isOpen, onClose, onCapture }: Selfi
     setCameraActive(false);
   };
 
-  const handleSnap = () => {
-    if (videoRef.current) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 400;
-      canvas.height = 400;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(videoRef.current, 0, 0, 400, 400);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        setPhoto(dataUrl);
-        stopCamera();
+  const handleSnap = async () => {
+    setStamping(true);
+    try {
+      let rawUrl: string;
+      if (videoRef.current) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 640;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(videoRef.current, 0, 0, 640, 640);
+          rawUrl = canvas.toDataURL('image/jpeg', 0.88);
+          stopCamera();
+        } else {
+          rawUrl = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&fit=crop&crop=faces';
+        }
+      } else {
+        rawUrl = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&fit=crop&crop=faces';
       }
-    } else {
-      // Fallback simulated photo
-      const sample = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&fit=crop&crop=faces';
+      const stamped = await captureGpsAndStampPhoto(rawUrl, {
+        photoLabel: 'SILVER STAR · DUTY SELFIE GPS PROOF',
+      });
+      setPhoto(stamped.stampedDataUrl);
+    } catch {
+      const sample = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&fit=crop&crop=faces';
       setPhoto(sample);
+    } finally {
+      setStamping(false);
     }
   };
 
@@ -104,9 +118,14 @@ export default function SelfieCaptureModal({ isOpen, onClose, onCapture }: Selfi
         </div>
 
         {/* Viewfinder or Captured Photo */}
-        <div className="w-56 h-56 mx-auto rounded-full overflow-hidden border-4 border-[#1A2B79] shadow-xl relative bg-slate-900 flex items-center justify-center">
-          {photo ? (
-            <img src={photo} alt="Duty Selfie" className="w-full h-full object-cover" />
+        <div className="w-64 h-64 mx-auto rounded-2xl overflow-hidden border-4 border-[#1A2B79] shadow-xl relative bg-slate-900 flex items-center justify-center">
+          {stamping ? (
+            <div className="text-center p-4 text-slate-200 text-xs space-y-2">
+              <Loader2 size={28} className="mx-auto animate-spin text-[#26BCEE]" />
+              <p>Stamping Live GPS &amp; Time...</p>
+            </div>
+          ) : photo ? (
+            <img src={photo} alt="Duty Selfie GPS Proof" className="w-full h-full object-contain" />
           ) : cameraActive ? (
             <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover -scale-x-100" />
           ) : (
