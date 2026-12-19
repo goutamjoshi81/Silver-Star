@@ -66,13 +66,14 @@ function serveFile($filePath) {
 // -------------------------------------------------------------
 if (strpos($uri, '/api') === 0) {
     $backendUrl = 'http://127.0.0.1:5000' . $_SERVER['REQUEST_URI'];
-    
+
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $backendUrl);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HEADER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-    
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
+    curl_setopt($ch, CURLOPT_HEADER, false);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 45);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+
     // Method & Body
     $method = $_SERVER['REQUEST_METHOD'];
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
@@ -80,8 +81,8 @@ if (strpos($uri, '/api') === 0) {
         $body = file_get_contents('php://input');
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     }
-    
-    // Headers
+
+    // Request Headers
     $headers = [];
     foreach (getallheaders() as $key => $val) {
         if (!in_array(strtolower($key), ['host', 'content-length'])) {
@@ -89,27 +90,41 @@ if (strpos($uri, '/api') === 0) {
         }
     }
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-    
-    $response = curl_exec($ch);
-    $curlErr  = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $hdrSize  = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+
+    $statusSent = false;
+    $statusCode = 200;
+    $contentType = 'application/json; charset=utf-8';
+    curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($ch, $headerLine) use (&$statusCode, &$contentType) {
+        if (preg_match('#^HTTP/\S+\s+(\d+)#', $headerLine, $m)) {
+            $statusCode = (int)$m[1];
+        } elseif (stripos($headerLine, 'Content-Type:') === 0) {
+            $contentType = trim(substr($headerLine, 13));
+        }
+        return strlen($headerLine);
+    });
+
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function($ch, $chunk) use (&$statusSent, &$statusCode, &$contentType) {
+        if (!$statusSent) {
+            http_response_code($statusCode ?: 200);
+            header('Content-Type: ' . $contentType);
+            $statusSent = true;
+        }
+        echo $chunk;
+        return strlen($chunk);
+    });
+
+    $ok = curl_exec($ch);
+    $curlErr = curl_error($ch);
     curl_close($ch);
-    
-    if ($curlErr) {
+
+    if ($ok === false && !$statusSent) {
         http_response_code(502);
         header('Content-Type: application/json');
         echo json_encode([
             'error' => 'Backend API unavailable on port 5000',
             'details' => $curlErr
         ]);
-        exit;
     }
-    
-    $respBody = substr($response, $hdrSize);
-    http_response_code($httpCode ?: 200);
-    header('Content-Type: application/json');
-    echo $respBody;
     exit;
 }
 

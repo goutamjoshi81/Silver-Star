@@ -25,7 +25,11 @@ router.get('/', async (req, res) => {
   try {
     const { date, startDate, endDate, employeeId, siteId, clientId, search, sortBy, order, includeDeployed } = req.query;
     let sql = `
-      SELECT a.*, 
+      SELECT a.id, a.employee_id, a.site_id, a.client_id, a.date, a.punch_in, a.punch_out,
+             a.status, a.gps_verified, a.punch_in_latitude, a.punch_in_longitude, a.punch_type,
+             a.accuracy, a.geofence_status, a.marked_by_officer_id, a.audit_id, a.created_at,
+             CASE WHEN length(a.selfie_url) > 10000 THEN ('/api/attendance/' || a.id || '/photo?type=selfie') ELSE a.selfie_url END AS selfie_url,
+             CASE WHEN length(a.muster_photo_url) > 10000 THEN ('/api/attendance/' || a.id || '/photo?type=muster') ELSE a.muster_photo_url END AS muster_photo_url,
              e.name as employee_name, e.employee_code, e.photo as employee_photo,
              d.name as department_name, des.name as designation_name,
              COALESCE(s.name, 'Main Facility / Campus') as site_name, s.latitude as site_lat, s.longitude as site_lng, s.geofence_radius,
@@ -857,6 +861,32 @@ router.get('/officer-duties/:officerId', async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching officer duties:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET individual attendance selfie/muster photo (keeps list responses small and fast)
+router.get('/:id/photo', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const type = req.query.type === 'muster' ? 'muster_photo_url' : 'selfie_url';
+    const { rows } = await query(`SELECT ${type} AS photo_data FROM attendance WHERE id = $1 LIMIT 1`, [id]);
+    if (rows.length === 0 || !rows[0].photo_data) {
+      return res.status(404).json({ error: 'Photo not found' });
+    }
+    const raw = rows[0].photo_data;
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
+    if (match) {
+      const buf = Buffer.from(match[2], 'base64');
+      res.set('Content-Type', match[1]);
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(buf);
+    }
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return res.redirect(raw);
+    }
+    return res.json({ photoUrl: raw });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
