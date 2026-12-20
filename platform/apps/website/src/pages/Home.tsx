@@ -6,6 +6,7 @@ import {
   Clock, MapPin, ChevronRight, Star, ExternalLink, Play
 } from 'lucide-react';
 import { api } from '@mock/mockData';
+import { getPortalUrl } from '@mock/showcaseData';
 
 interface HomeProps {
   onOpenQuoteModal: (serviceName?: string) => void;
@@ -109,22 +110,32 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
               Silver Star Facility Management Pvt. Ltd delivers premier integrated facility solutions, PSARA-licensed security guarding, electro-mechanical engineering, and specialized industrial workforce across India.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+              <a
+                href={getPortalUrl('field')}
+                className="px-5 py-3.5 rounded-xl bg-[#26BCEE] hover:bg-[#1fa8d6] active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl shadow-[#26BCEE]/30 flex items-center gap-2 transition-all"
+              >
+                <ShieldCheck size={16} />
+                <span>Field Officer Sign In</span>
+                <ArrowRight size={15} />
+              </a>
+
+              <a
+                href={getPortalUrl('client')}
+                className="px-5 py-3.5 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl flex items-center gap-2 transition-all"
+              >
+                <Building2 size={16} className="text-[#0284c7]" />
+                <span>Client Portal Sign In</span>
+                <ArrowRight size={15} />
+              </a>
+
               <button
                 onClick={() => onOpenQuoteModal()}
-                className="px-6 py-3.5 rounded-xl bg-[#26BCEE] hover:bg-[#1fa8d6] active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl shadow-[#26BCEE]/30 flex items-center gap-2 transition-all"
+                className="px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white font-bold text-xs backdrop-blur-sm border border-white/20 flex items-center gap-2 transition-all"
               >
-                <span>Request Free Online Quote</span>
-                <ArrowRight size={15} />
-              </button>
-
-              <Link
-                to="/services-offered"
-                className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white font-bold text-xs backdrop-blur-sm border border-white/20 flex items-center gap-2 transition-all"
-              >
-                <span>Explore Services</span>
+                <span>Request Free Quote</span>
                 <ChevronRight size={15} />
-              </Link>
+              </button>
             </div>
 
             {/* Badges Bar */}
@@ -211,7 +222,7 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
       {/* ======================================================== */}
       {/* 3. ABOUT US TEASER SECTION */}
       {/* ======================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8">
+      <section id="about" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 relative">
             <div className="relative rounded-3xl overflow-hidden shadow-xl border border-slate-200">
@@ -294,9 +305,9 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
       </section>
 
       {/* ======================================================== */}
-      {/* 4. SERVICES OFFERED SHOWCASE (CONNECTED TO POSTGRESQL DB) */}
+      {/* 4. SERVICES & PROJECTS SHOWCASE (CONNECTED TO POSTGRESQL DB) */}
       {/* ======================================================== */}
-      <section className="bg-slate-50/80 py-16 sm:py-20 border-y border-slate-200/80">
+      <section id="projects" className="scroll-mt-28 bg-slate-50/80 py-16 sm:py-20 border-y border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/80 text-[#202B75] text-xs font-bold uppercase tracking-wider">
@@ -537,7 +548,7 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
       {/* ======================================================== */}
       {/* 7. CLIENTELE SHOWCASE (CONNECTED TO POSTGRESQL DB) */}
       {/* ======================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+      <section id="clients" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#202B75] text-xs font-bold uppercase tracking-wider">
             <Building2 size={13} className="text-[#26BCEE]" />
@@ -639,9 +650,9 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
       </section>
 
       {/* ======================================================== */}
-      {/* 9. CONTACT US TODAY & GET A FREE QUOTE */}
+      {/* 9. CONTACT US TODAY & EASY PORTAL SIGN IN */}
       {/* ======================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 pb-12">
+      <section id="contact" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8 pb-12">
         <div className="bg-gradient-to-br from-[#202B75] via-[#161f56] to-[#0e1744] rounded-3xl p-8 sm:p-12 text-white shadow-2xl relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-4">
             <span className="text-xs font-bold uppercase tracking-wider text-[#26BCEE]">
@@ -665,21 +676,37 @@ export default function Home({ onOpenQuoteModal, onOpenPortalModal }: HomeProps)
             </div>
           </div>
 
-          <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 justify-center">
+          <div className="lg:col-span-4 flex flex-col gap-3 justify-center">
+            <a
+              href={getPortalUrl('field')}
+              className="px-6 py-3.5 rounded-xl bg-[#26BCEE] hover:bg-[#1fa8d6] active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl shadow-[#26BCEE]/30 flex items-center justify-center gap-2 transition-all"
+            >
+              <ShieldCheck size={16} />
+              <span>Field Staff &amp; Officer Sign In</span>
+            </a>
+
+            <a
+              href={getPortalUrl('client')}
+              className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl flex items-center justify-center gap-2 transition-all"
+            >
+              <Building2 size={16} className="text-[#0284c7]" />
+              <span>Corporate Client Sign In</span>
+            </a>
+
             <button
               onClick={() => onOpenQuoteModal()}
-              className="px-6 py-4 rounded-xl bg-[#26BCEE] hover:bg-[#1fa8d6] active:scale-[0.98] text-[#202B75] font-black text-xs shadow-xl shadow-[#26BCEE]/30 flex items-center justify-center gap-2 transition-all"
+              className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white font-bold text-xs border border-white/20 flex items-center justify-center gap-2 transition-all"
             >
-              <Sparkles size={16} />
+              <Sparkles size={15} className="text-[#26BCEE]" />
               <span>Request Free Quote</span>
             </button>
 
             <Link
               to="/contacts"
-              className="px-6 py-4 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] text-white font-bold text-xs border border-white/20 flex items-center justify-center gap-2 transition-all text-center"
+              className="px-6 py-3 rounded-xl bg-transparent hover:bg-white/10 text-white/90 font-bold text-xs border border-white/15 flex items-center justify-center gap-2 transition-all text-center"
             >
               <span>Visit Branch Offices</span>
-              <ChevronRight size={16} />
+              <ChevronRight size={15} />
             </Link>
           </div>
         </div>

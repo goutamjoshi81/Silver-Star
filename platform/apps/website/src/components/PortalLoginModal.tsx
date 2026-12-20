@@ -1,4 +1,5 @@
-import { X, Shield, Users, Briefcase, Building, Smartphone, ArrowRight, ExternalLink } from 'lucide-react';
+import { X, Shield, Users, Briefcase, Building, Smartphone, ArrowRight } from 'lucide-react';
+import { getPortalUrl } from '@mock/showcaseData';
 
 interface PortalLoginModalProps {
   isOpen: boolean;
@@ -8,48 +9,46 @@ interface PortalLoginModalProps {
 export default function PortalLoginModal({ isOpen, onClose }: PortalLoginModalProps) {
   if (!isOpen) return null;
 
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-
   const portals = [
     {
-      title: 'Super Admin Portal',
-      desc: 'Centralized executive control, user roles, billing & master configuration',
-      icon: Shield,
-      url: `http://${currentHost}:5173`,
-      color: 'bg-blue-600',
-      badge: 'Port :5173'
+      title: 'Field Officer & Guard Sign In',
+      desc: 'Geofenced shift punch-in, frontline roll-call audits & night patrol photo logs',
+      icon: Smartphone,
+      url: getPortalUrl('field'),
+      color: 'bg-[#1A2B79]',
+      badge: 'Field App'
     },
     {
-      title: 'HR & Personnel Panel',
-      desc: 'Employee master, digital onboarding, KYC verification & smart ID cards',
-      icon: Users,
-      url: `http://${currentHost}:5174`,
-      color: 'bg-indigo-600',
-      badge: 'Port :5174'
+      title: 'Corporate Client Sign In',
+      desc: 'Live deployed guard strength, attendance musters & billing statements',
+      icon: Building,
+      url: getPortalUrl('client'),
+      color: 'bg-[#0284c7]',
+      badge: 'Client Portal'
     },
     {
       title: 'Operations & Muster Console',
       desc: 'Site rosters, geofenced deployment, night patrol dispatches & incident logs',
       icon: Briefcase,
-      url: `http://${currentHost}:5175`,
+      url: getPortalUrl('ops'),
       color: 'bg-cyan-600',
-      badge: 'Port :5175'
+      badge: 'Operations'
     },
     {
-      title: 'Corporate Client Portal',
-      desc: 'Live deployed guard strength, attendance musters & billing statements',
-      icon: Building,
-      url: `http://${currentHost}:5176`,
+      title: 'HR & Personnel Panel',
+      desc: 'Employee master, digital onboarding, KYC verification & smart ID cards',
+      icon: Users,
+      url: getPortalUrl('hr'),
       color: 'bg-emerald-600',
-      badge: 'Port :5176'
+      badge: 'HR Desk'
     },
     {
-      title: 'Field Officer & Guard Mobile',
-      desc: 'Geofenced shift punch-in, frontline roll-call audits & night patrol photo logs',
-      icon: Smartphone,
-      url: `http://${currentHost}:5177`,
-      color: 'bg-purple-600',
-      badge: 'Port :5177'
+      title: 'Super Admin Portal',
+      desc: 'Centralized executive control, user roles, billing & master configuration',
+      icon: Shield,
+      url: getPortalUrl('super-admin'),
+      color: 'bg-slate-800',
+      badge: 'Master Admin'
     },
   ];
 

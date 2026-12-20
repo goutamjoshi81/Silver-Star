@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { COMPANY, api } from '@mock/mockData';
+import PublicShowcaseLanding from '../components/PublicShowcaseLanding';
 import {
   Shield,
   Eye,
@@ -13,7 +14,8 @@ import {
   CheckCircle2,
   Lock,
   X,
-  RefreshCw
+  RefreshCw,
+  ArrowLeft
 } from 'lucide-react';
 
 export type UserPersona = 'field' | 'operations' | 'client';
@@ -24,9 +26,25 @@ interface LoginProps {
 }
 
 export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
-  const [persona, setPersona] = useState<UserPersona>('field');
-  const [identifier, setIdentifier] = useState('SS-10001');
-  const [password, setPassword] = useState('Silverstar@123');
+  const urlPersona =
+    typeof window !== 'undefined'
+      ? (new URLSearchParams(window.location.search).get('login') as UserPersona | null)
+      : null;
+  const hasExplicitLogin =
+    urlPersona === 'field' || urlPersona === 'operations' || urlPersona === 'client';
+
+  const [showOverview, setShowOverview] = useState<boolean>(!hasExplicitLogin);
+  const [persona, setPersona] = useState<UserPersona>(hasExplicitLogin ? urlPersona : 'field');
+  const [identifier, setIdentifier] = useState(
+    urlPersona === 'operations'
+      ? 'ops@silverstarindia.net'
+      : urlPersona === 'client'
+      ? 'infosys_client'
+      : 'SS-10001'
+  );
+  const [password, setPassword] = useState(
+    urlPersona === 'client' ? '+91 80 2852 0261' : 'Silverstar@123'
+  );
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -212,6 +230,23 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
     }
   };
 
+  const handleOpenSignIn = (newPersona: UserPersona) => {
+    handleTabChange(newPersona);
+    setShowOverview(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  if (showOverview) {
+    return (
+      <PublicShowcaseLanding
+        onSelectSignIn={handleOpenSignIn}
+        defaultHighlight="field"
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-3 sm:p-4 font-sans select-none antialiased">
       {/* Subtle Brand Accent */}
@@ -222,22 +257,32 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
       <div className="relative w-full max-w-[400px] bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 my-auto">
         {/* Top White Corporate Brand Header */}
         <div className="bg-white px-5 pt-11 pb-6 text-center text-[#202B75] relative border-b border-slate-200">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="absolute top-3 left-3.5 text-[#202B75] hover:bg-slate-100 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
-            title="Refresh Application"
-          >
-            <RefreshCw size={12} />
-            <span>Refresh</span>
-          </button>
+          <div className="absolute top-3 left-3.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowOverview(true)}
+              className="text-[#202B79] hover:bg-slate-100 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+              title="Back to Silver Star Overview"
+            >
+              <ArrowLeft size={12} />
+              <span>Overview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="text-[#202B75] hover:bg-slate-100 p-1.5 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+              title="Refresh Application"
+            >
+              <RefreshCw size={12} />
+            </button>
+          </div>
           <div className="mx-auto mb-2.5 flex items-center justify-center w-full max-w-[310px]">
             <img
-              src="/silverstar-logo-since2012.png"
+              src="./silverstar-logo-since2012.png"
               alt="Silver Star — Your True Business Partners · Since 2012"
               className="w-full h-auto max-h-28 object-contain"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/silverstar-logo-white-bg.png';
+                (e.target as HTMLImageElement).src = './silverstar-logo-white-bg.png';
               }}
             />
           </div>

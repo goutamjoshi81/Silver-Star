@@ -26,6 +26,7 @@ DirectoryIndex index.html index.php
     RewriteRule ^ - [L]
 
     # Sub-app SPA routing fallbacks for clean URLs without port numbers
+    RewriteRule ^website(/.*)?$ /website/index.html [L]
     RewriteRule ^super-admin(/.*)?$ /super-admin/index.html [L]
     RewriteRule ^admin(/.*)?$ /admin/index.html [L]
     RewriteRule ^hr-admin(/.*)?$ /hr-admin/index.html [L]

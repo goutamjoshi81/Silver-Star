@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Phone, Mail, Clock, ChevronDown, Menu, X, Shield,
   ArrowRight, Sparkles, Building2, ExternalLink
 } from 'lucide-react';
+import { getPortalUrl } from '@mock/showcaseData';
 
 interface NavbarProps {
   onOpenQuoteModal: (serviceName?: string) => void;
@@ -15,6 +16,19 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const jumpToSection = (sectionId: string) => {
+    setMobileMenuOpen(false);
+    if (location.pathname !== '/') {
+      navigate('/');
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    } else {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -123,6 +137,13 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
 
               {aboutDropdownOpen && (
                 <div className="absolute top-full left-0 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 space-y-1 animate-in fade-in slide-in-from-top-1">
+                  <button
+                    type="button"
+                    onClick={() => jumpToSection('about')}
+                    className="w-full text-left block px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-[#202B75] transition-colors"
+                  >
+                    About (One-Page View)
+                  </button>
                   <Link
                     to="/about-us"
                     className="block px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-[#202B75] transition-colors"
@@ -145,83 +166,72 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
               )}
             </div>
 
-            <Link
-              to="/services-offered"
-              className={`transition-colors py-1 relative ${
-                isActive('/services-offered') || isActive('/services')
-                  ? 'text-[#202B75]'
-                  : 'text-slate-700 hover:text-[#202B75]'
-              }`}
+            <button
+              type="button"
+              onClick={() => jumpToSection('projects')}
+              className="transition-colors py-1 text-slate-700 hover:text-[#202B75] cursor-pointer"
             >
-              Services Offered
-              {(isActive('/services-offered') || isActive('/services')) && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#26BCEE] rounded-full" />
-              )}
-            </Link>
+              Projects & Services
+            </button>
 
-            <Link
-              to="/team"
-              className={`transition-colors py-1 relative ${
-                isActive('/team') ? 'text-[#202B75]' : 'text-slate-700 hover:text-[#202B75]'
-              }`}
+            <button
+              type="button"
+              onClick={() => jumpToSection('clients')}
+              className="transition-colors py-1 text-slate-700 hover:text-[#202B75] cursor-pointer"
             >
-              Management Team
-              {isActive('/team') && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#26BCEE] rounded-full" />
-              )}
-            </Link>
+              Clients
+            </button>
 
-            <Link
-              to="/clientele"
-              className={`transition-colors py-1 relative ${
-                isActive('/clientele') ? 'text-[#202B75]' : 'text-slate-700 hover:text-[#202B75]'
-              }`}
+            <button
+              type="button"
+              onClick={() => jumpToSection('contact')}
+              className="transition-colors py-1 text-slate-700 hover:text-[#202B75] cursor-pointer"
             >
-              Clientele
-              {isActive('/clientele') && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#26BCEE] rounded-full" />
-              )}
-            </Link>
-
-            <Link
-              to="/contacts"
-              className={`transition-colors py-1 relative ${
-                isActive('/contacts') ? 'text-[#202B75]' : 'text-slate-700 hover:text-[#202B75]'
-              }`}
-            >
-              Contacts
-              {isActive('/contacts') && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#26BCEE] rounded-full" />
-              )}
-            </Link>
+              Contact
+            </button>
           </div>
 
-          {/* Action CTAs */}
-          <div className="hidden sm:flex items-center gap-3">
+          {/* Easy-Access Action CTAs */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <a
+              href={getPortalUrl('field')}
+              className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#202B75] hover:bg-[#161f56] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all"
+            >
+              <Shield size={13} className="text-[#26BCEE]" />
+              <span>Field Login</span>
+            </a>
+
+            <a
+              href={getPortalUrl('client')}
+              className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all"
+            >
+              <Building2 size={13} />
+              <span>Client Login</span>
+            </a>
+
             <button
               onClick={onOpenPortalModal}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#202B75] hover:bg-slate-50 transition-all flex items-center gap-1.5"
+              className="hidden xl:flex px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#202B75] hover:bg-slate-50 transition-all items-center gap-1"
             >
-              <Shield size={14} className="text-[#26BCEE]" />
-              <span>Portal Login</span>
+              <span>All Portals</span>
             </button>
 
             <button
               onClick={() => onOpenQuoteModal()}
-              className="px-5 py-2.5 rounded-xl bg-[#202B75] hover:bg-[#161f56] text-white text-xs font-black shadow-md shadow-[#202B75]/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="hidden md:flex px-4 py-2 rounded-xl bg-[#26BCEE] hover:bg-[#1fa8d6] text-[#202B75] text-xs font-black shadow-md shadow-[#26BCEE]/20 items-center gap-1.5 transition-all"
             >
-              <Sparkles size={14} className="text-[#26BCEE]" />
-              <span>Get Free Quote</span>
+              <Sparkles size={13} />
+              <span>Quote</span>
+            </button>
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
         </div>
 
         {/* Mobile Navigation Drawer */}
@@ -287,14 +297,31 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
             </div>
 
             <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={getPortalUrl('field')}
+                  className="py-2.5 bg-[#202B75] text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Shield size={13} className="text-[#26BCEE]" />
+                  <span>Field Sign In</span>
+                </a>
+                <a
+                  href={getPortalUrl('client')}
+                  className="py-2.5 bg-[#0284c7] text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Building2 size={13} />
+                  <span>Client Sign In</span>
+                </a>
+              </div>
+
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onOpenQuoteModal();
                 }}
-                className="w-full py-3 bg-[#202B75] text-white text-xs font-black rounded-xl shadow-md flex items-center justify-center gap-2"
+                className="w-full py-3 bg-[#26BCEE] text-[#202B75] text-xs font-black rounded-xl shadow-md flex items-center justify-center gap-2"
               >
-                <Sparkles size={14} className="text-[#26BCEE]" />
+                <Sparkles size={14} />
                 <span>Request Free Quote</span>
               </button>
 
@@ -306,7 +333,7 @@ export default function Navbar({ onOpenQuoteModal, onOpenPortalModal }: NavbarPr
                 className="w-full py-2.5 border border-slate-200 text-xs font-bold text-[#202B75] rounded-xl flex items-center justify-center gap-1.5"
               >
                 <Shield size={14} />
-                <span>Internal Platform Login</span>
+                <span>All Internal Portals</span>
               </button>
             </div>
           </div>

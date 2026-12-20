@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { COMPANY, api } from '@mock/mockData';
-import { Shield, Eye, EyeOff, Building, Users, Briefcase, Key, Sparkles, Check, RefreshCw } from 'lucide-react';
+import PublicShowcaseLanding from '../components/PublicShowcaseLanding';
+import { Shield, Eye, EyeOff, Building, Users, Briefcase, Key, Sparkles, Check, RefreshCw, ArrowLeft } from 'lucide-react';
 
 export type UserPersona = 'field' | 'operations' | 'client';
 
@@ -10,9 +11,25 @@ interface LoginProps {
 }
 
 export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
-  const [persona, setPersona] = useState<UserPersona>('client');
-  const [identifier, setIdentifier] = useState('infosys_client');
-  const [password, setPassword] = useState('+91 80 2852 0261');
+  const urlPersona =
+    typeof window !== 'undefined'
+      ? (new URLSearchParams(window.location.search).get('login') as UserPersona | null)
+      : null;
+  const hasExplicitLogin =
+    urlPersona === 'field' || urlPersona === 'operations' || urlPersona === 'client';
+
+  const [showOverview, setShowOverview] = useState<boolean>(!hasExplicitLogin);
+  const [persona, setPersona] = useState<UserPersona>(hasExplicitLogin ? urlPersona : 'client');
+  const [identifier, setIdentifier] = useState(
+    urlPersona === 'field'
+      ? 'SS-10001'
+      : urlPersona === 'operations'
+      ? 'ops@silverstarindia.net'
+      : 'infosys_client'
+  );
+  const [password, setPassword] = useState(
+    urlPersona === 'field' || urlPersona === 'operations' ? 'Silverstar@123' : '+91 80 2852 0261'
+  );
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -89,16 +106,33 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
 
       setError(
         err.message ||
-          (isNetworkError
-            ? 'Unable to connect to backend server. Please verify your connection.'
-            : (persona === 'client'
-              ? 'Invalid client credentials. Password must be your registered contact phone number.'
-              : 'Invalid credentials. Default employee password is "Silverstar@123".'))
+        (isNetworkError
+          ? 'Unable to connect to backend server. Please verify your connection.'
+          : (persona === 'client'
+            ? 'Invalid client credentials. Password must be your registered contact phone number.'
+            : 'Invalid credentials. Default employee password is "Silverstar@123".'))
       );
     } finally {
       setLoading(false);
     }
   };
+
+  const handleOpenSignIn = (newPersona: UserPersona) => {
+    handleTabChange(newPersona);
+    setShowOverview(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  if (showOverview) {
+    return (
+      <PublicShowcaseLanding
+        onSelectSignIn={handleOpenSignIn}
+        defaultHighlight="client"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-3 sm:p-4 font-sans select-none antialiased">
@@ -108,25 +142,35 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
       </div>
 
       <div className="relative w-full max-w-[400px] bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 my-auto">
-        
+
         {/* Top White Corporate Brand Header */}
         <div className="bg-white px-5 pt-11 pb-6 text-center text-[#202B75] relative border-b border-slate-200">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="absolute top-3 left-3.5 text-[#202B75] hover:bg-slate-100 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
-            title="Refresh Application"
-          >
-            <RefreshCw size={12} />
-            <span>Refresh</span>
-          </button>
+          <div className="absolute top-3 left-3.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowOverview(true)}
+              className="text-[#202B75] hover:bg-slate-100 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+              title="Back to Silver Star Overview"
+            >
+              <ArrowLeft size={12} />
+              <span>Overview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="text-[#202B75] hover:bg-slate-100 p-1.5 rounded-lg bg-slate-50 border border-slate-200 transition-colors text-[10px] flex items-center gap-1 font-bold cursor-pointer"
+              title="Refresh Application"
+            >
+              <RefreshCw size={12} />
+            </button>
+          </div>
           <div className="mx-auto mb-2.5 flex items-center justify-center w-full max-w-[310px]">
             <img
-              src="/silverstar-logo-since2012.png"
+              src="./silverstar-logo-since2012.png"
               alt="Silver Star — Your True Business Partners · Since 2012"
               className="w-full h-auto max-h-28 object-contain"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/silverstar-logo-white-bg.png';
+                (e.target as HTMLImageElement).src = './silverstar-logo-white-bg.png';
               }}
             />
           </div>
@@ -195,7 +239,7 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
 
         {/* Form Body */}
         <div className="p-5 pt-4">
-          
+
           {/* Helper banner for current persona */}
           <div
             className="mb-4 rounded-xl p-2.5 text-[10px] space-y-0.5 border"
@@ -234,8 +278,8 @@ export default function Login({ onLogin, onOpenIntegrations }: LoginProps) {
                   persona === 'field'
                     ? 'e.g. SS-10001'
                     : persona === 'operations'
-                    ? 'e.g. ops@silverstarindia.net'
-                    : 'e.g. infosys_client'
+                      ? 'e.g. ops@silverstarindia.net'
+                      : 'e.g. infosys_client'
                 }
                 style={{ color: '#0F172A', backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }}
                 className="w-full border rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A2B79] focus:border-transparent transition-all"

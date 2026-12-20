@@ -22,6 +22,7 @@ console.log('==> Syncing build outputs for direct VPS hosting (no port numbers).
 
 // 1. Sync Sub-applications to direct clean subpaths
 const subApps = [
+  { name: 'website', src: 'platform/apps/website/dist' },
   { name: 'super-admin', src: 'platform/apps/super-admin/dist' },
   { name: 'admin', src: 'platform/apps/super-admin/dist' },
   { name: 'hr-admin', src: 'platform/apps/hr-panel/dist' },
